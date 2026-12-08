@@ -1,4 +1,5 @@
 function __fish_helix_change --argument-names reg --description 'Helix: change selection or char under cursor (c)'
+    set -g __fish_helix_count
     if test -z "$reg"
         set reg (__fish_helix_consume_register)
     else
@@ -6,7 +7,7 @@ function __fish_helix_change --argument-names reg --description 'Helix: change s
         set -e __fish_helix_prev_mode
     end
 
-    set -l buf (commandline -b | string collect)
+    set -l buf "$(commandline -b)"
     set -l text ""
     if commandline --selection-start >/dev/null 2>&1
         set -l sel_start (commandline --selection-start)
@@ -25,20 +26,18 @@ function __fish_helix_change --argument-names reg --description 'Helix: change s
 
     __fish_helix_set_register "$reg" "$text"
 
-    if test "$reg" = '_' -o "$reg" = '+' -o (string match -qr '^[a-zA-Z0-9]' -- "$reg")
-        __fish_helix_delete_noyank
+    if test "$reg" = '_' -o "$reg" = '+' -o "$reg" = '*' -o (string match -qr '^[a-zA-Z0-9]' -- "$reg")
+        __fish_helix_delete_noyank insert
     else
+        set fish_bind_mode insert
         if commandline --selection-start >/dev/null 2>&1
             commandline -f kill-selection end-selection repaint-mode
         else
             commandline -f delete-char repaint-mode
         end
     end
-
-    set fish_bind_mode insert
 end
 
 function __fish_helix_change_noyank --description 'Helix: change without yanking (Alt-c)'
-    __fish_helix_delete_noyank
-    set fish_bind_mode insert
+    __fish_helix_delete_noyank insert
 end

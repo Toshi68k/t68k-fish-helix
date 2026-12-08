@@ -67,10 +67,19 @@ function __fish_helix_find_word_bounds --argument-names type mode buf cursor_pos
 end
 
 function __fish_helix_textobject --argument-names target_mode char
-    set -l buf (commandline -b)
+    set -g __fish_helix_count
+    set -l prev default
+    if set -q __fish_helix_prev_mode; and test "$__fish_helix_prev_mode" = visual
+        set prev visual
+    end
+
+    set -l buf "$(commandline -b)"
     set -l cursor (commandline -C)
     set -l len (string length -- "$buf")
     if test $len -eq 0
+        set -e __fish_helix_prev_mode
+        set fish_bind_mode $prev
+        commandline -f repaint-mode
         return
     end
 
@@ -80,6 +89,9 @@ function __fish_helix_textobject --argument-names target_mode char
     if test "$char" = "w" -o "$char" = "W"
         set -l bounds (__fish_helix_find_word_bounds "$char" "$target_mode" "$buf" "$cursor")
         if test (count $bounds) -lt 2
+            set -e __fish_helix_prev_mode
+            set fish_bind_mode $prev
+            commandline -f repaint-mode
             return
         end
         set start $bounds[1]
@@ -87,6 +99,9 @@ function __fish_helix_textobject --argument-names target_mode char
     else
         set -l pair (__fish_helix_find_pair "$char" "$buf" "$cursor")
         if test (count $pair) -lt 2
+            set -e __fish_helix_prev_mode
+            set fish_bind_mode $prev
+            commandline -f repaint-mode
             return
         end
         set -l open_idx $pair[1]
@@ -101,6 +116,7 @@ function __fish_helix_textobject --argument-names target_mode char
         end
     end
 
+    set -e __fish_helix_prev_mode
     if test $end -lt $start
         commandline -f end-selection
         commandline -C $start
@@ -113,8 +129,10 @@ function __fish_helix_textobject --argument-names target_mode char
     commandline -f end-selection
     commandline -C $start
     commandline -f begin-selection
-    for i in (seq $diff)
+    set -l idx 0
+    while test $idx -lt $diff
         commandline -f forward-char
+        set idx (math $idx + 1)
     end
     set fish_bind_mode visual
     commandline -f repaint-mode

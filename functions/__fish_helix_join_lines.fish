@@ -1,4 +1,5 @@
 function __fish_helix_join_lines --argument-names mode --description 'Helix: join lines (J / Alt+J)'
+    set -g __fish_helix_count
     set -l sep " "
     if test "$mode" = "no_space"
         set sep ""

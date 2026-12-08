@@ -3,7 +3,7 @@ function __fish_helix_indent --description 'Helix: indent line or selection (>)'
     set -l indent_spaces (string repeat -n $count -- "    ")
     set -l indent_len (string length -- "$indent_spaces")
 
-    set -l buf (commandline -b | string collect)
+    set -l buf "$(commandline -b)"
     set -l lines (string split \n -- "$buf")
     set -l num_lines (count $lines)
     if test $num_lines -eq 0
@@ -63,7 +63,7 @@ function __fish_helix_indent --description 'Helix: indent line or selection (>)'
         set lines[$i] "$indent_spaces$lines[$i]"
     end
 
-    set -l new_buf (string join \n -- $lines)
+    set -l new_buf "$(string join \n -- $lines)"
     commandline -r -- "$new_buf"
 
     if test $is_selected -eq 1
@@ -76,8 +76,10 @@ function __fish_helix_indent --description 'Helix: indent line or selection (>)'
         commandline -C $new_min
         commandline -f begin-selection
         set -l diff (math "$new_max - $new_min")
-        for i in (seq $diff)
+        set -l idx 0
+        while test $idx -lt $diff
             commandline -f forward-char
+            set idx (math $idx + 1)
         end
         set fish_bind_mode visual
     else
@@ -90,7 +92,7 @@ end
 
 function __fish_helix_unindent --description 'Helix: unindent line or selection (<)'
     set -l count (__fish_helix_consume_count)
-    set -l buf (commandline -b | string collect)
+    set -l buf "$(commandline -b)"
     set -l lines (string split \n -- "$buf")
     set -l num_lines (count $lines)
     if test $num_lines -eq 0
@@ -166,7 +168,7 @@ function __fish_helix_unindent --description 'Helix: unindent line or selection 
         end
     end
 
-    set -l new_buf (string join \n -- $lines)
+    set -l new_buf "$(string join \n -- $lines)"
     commandline -r -- "$new_buf"
 
     if test $is_selected -eq 1
@@ -180,8 +182,10 @@ function __fish_helix_unindent --description 'Helix: unindent line or selection 
         commandline -C $new_min
         commandline -f begin-selection
         set -l diff (math "$new_max - $new_min")
-        for i in (seq $diff)
+        set -l idx 0
+        while test $idx -lt $diff
             commandline -f forward-char
+            set idx (math $idx + 1)
         end
         set fish_bind_mode visual
     else

@@ -1,4 +1,5 @@
 function __fish_helix_yank --argument-names reg --description 'Helix: yank selection or char under cursor (y)'
+    set -g __fish_helix_count
     if test -z "$reg"
         set reg (__fish_helix_consume_register)
     else
@@ -6,7 +7,8 @@ function __fish_helix_yank --argument-names reg --description 'Helix: yank selec
         set -e __fish_helix_prev_mode
     end
 
-    set -l buf (commandline -b | string collect)
+    set -l buf "$(commandline -b)"
+    set -l buf_len (string length -- "$buf")
     set -l text ""
 
     if commandline --selection-start >/dev/null 2>&1
@@ -18,28 +20,21 @@ function __fish_helix_yank --argument-names reg --description 'Helix: yank selec
         if test $sel_len -le 0
             set sel_len 1
         end
-        set text (string sub -s (math $min_pos + 1) -l $sel_len -- "$buf")
+        if test $buf_len -gt 0 -a $min_pos -lt $buf_len
+            set text (string sub -s (math $min_pos + 1) -l $sel_len -- "$buf")
+        end
     else
         set -l pos (commandline -C)
-        set text (string sub -s (math $pos + 1) -l 1 -- "$buf")
-    end
-
-    # Store text into selected register
-    __fish_helix_set_register "$reg" "$text"
-
-    # Also sync into Fish standard kill-ring unless black hole register was explicitly selected
-    if test "$reg" != '_'
-        set -g fish_cursor_end_mode exclusive
-        if commandline --selection-start >/dev/null 2>&1
-            commandline -f kill-selection yank end-selection
-        else
-            commandline -f begin-selection forward-char kill-selection yank backward-char end-selection
+        if test $buf_len -gt 0 -a $pos -lt $buf_len
+            set text (string sub -s (math $pos + 1) -l 1 -- "$buf")
         end
-        set -g fish_cursor_end_mode inclusive
-    else
-        commandline -f end-selection
     end
 
+    if test -n "$text"
+        __fish_helix_set_register "$reg" "$text"
+    end
+
+    commandline -f end-selection
     set fish_bind_mode default
     commandline -f repaint-mode
 end

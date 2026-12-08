@@ -61,6 +61,13 @@ function _t68k_fish_helix_uninstall --on-event t68k_fish_helix_uninstall
     if test "$fish_key_bindings" = fish_helix_key_bindings
         t68k_fish_helix_disable
     end
+    if functions -q __fish_helix_original_mode_prompt
+        functions -e fish_mode_prompt
+        functions -c __fish_helix_original_mode_prompt fish_mode_prompt
+        functions -e __fish_helix_original_mode_prompt
+    else
+        functions -e fish_mode_prompt
+    end
     functions -e t68k_fish_helix_enable
     functions -e t68k_fish_helix_disable
     functions -e _t68k_fish_helix_uninstall

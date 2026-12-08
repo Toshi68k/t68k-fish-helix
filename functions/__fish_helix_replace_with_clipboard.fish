@@ -1,10 +1,11 @@
 function __fish_helix_replace_with_clipboard --description 'Helix: replace selection or char with clipboard content (<space>R)'
+    set -g __fish_helix_count
     set -l clip (fish_clipboard_paste)
     if test -z "$clip"
         return
     end
 
-    set -l buf (string join \n -- (commandline -b))
+    set -l buf "$(commandline -b)"
     set -l pos (commandline -C)
     set -l len 1
 

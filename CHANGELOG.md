@@ -1,0 +1,53 @@
+# Changelog
+
+All notable changes to **T68k-fish-helix** are documented here.
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## [Unreleased]
+
+### Added
+
+- Extracted `functions/__fish_helix_motions.fish` and `functions/__fish_helix_history.fish` so every Helix helper lives in a single modular file under `functions/`.
+- New `__fish_helix_case` helper (`functions/__fish_helix_case.fish`) for selection-aware `~`, `` ` ``, and ``Alt+` `` case conversions in Normal and Visual modes.
+- New `__fish_helix_match_bracket` helper (`functions/__fish_helix_match_bracket.fish`) supporting `<>` and quote pairs (`"`, `'`, `` ` ``) for `mm` and `gm` in addition to `jump-to-matching-bracket`.
+
+### Changed
+
+- Eliminated all 42 duplicated inline helper definitions from `functions/fish_helix_key_bindings.fish` (shrinking it from 2,898 lines / ~109 KB to 464 lines / ~29.8 KB) by loading `functions/__fish_helix_*.fish` and `functions/fish_helix_cursor.fish` cleanly via `status current-filename`.
+- Modernized `r<char>` (`replace_one` / `helix_replace_one`), `"` register selection (`helix_register` / `helix_register_visual`), and `m`-mode textobjects/surround (`helix_textobject_inside`, `helix_textobject_around`, `helix_surround_add`, `helix_surround_delete`, `helix_surround_replace_old`, `helix_surround_replace_new`) to use Fish 4 `'' get-key` wildcard minor-mode bindings, reducing total preset/active bindings from 2,075 to 458 and unlocking UTF-8 `r<char>` replacement plus arbitrary surround delimiters (`ms*`, `mr*=`, etc.).
+- Updated `f`, `F`, `t`, `T`, `Alt+.`, and `Alt+,` in Normal (`default`) mode to create selections from cursor to/till the target character, and updated `f<Enter>`/`t<Enter>`/`F<Enter>`/`T<Enter>` in Normal mode to stay in `default` mode.
+- Updated `v` in Normal mode to preserve any existing active selection when entering `visual` mode.
+- Aligned `p` (`__fish_helix_paste_after`) and `P` (`__fish_helix_paste_before`) with Helix semantics by pasting after or before an active selection without replacing it (leaving replacement to `R`), routed `<space>p` and `<space>P` in both `default` and `visual` modes through them using register `+`, and replaced the queuing-bugged `forward-char yank` fallback with `$fish_killring[1]`.
+- Made `y` (`__fish_helix_yank`) non-mutating by reading the selection or character directly instead of running `kill-selection yank`, preserving undo history and Fish's kill-ring.
+
+### Fixed
+
+- Preserved pending repeat counts across `"` (`__fish_helix_select_register`) so `3"cp` repeats paste 3 times interactively.
+- Guarded empty and multi-character `$fish_key` inputs (arrows, `<Backspace>`, `<Delete>`, `<Enter>`) in `__fish_helix_execute_replace`, `__fish_helix_handle_register_key`, and `__fish_helix_match_dispatch`, and restored `__fish_helix_prev_mode` on cancelled or unmatched `ms`/`md`/`mr`/`mi`/`ma` commands so minor modes never stick.
+- Added underscore cursor styling in `fish_helix_cursor` for `helix_surround_*` and `helix_textobject_*` minor modes.
+- Fixed 1-character word selection in `__fish_helix_normal_w`/`W` and `__fish_helix_visual_w`/`W` (e.g. `"a b c"`) so consecutive single-character words select cleanly.
+- Cleared lingering `__fish_helix_count` numeric prefixes across uncounted commands, motions, and edits so stale counts do not leak into subsequent motions.
+- Bound `enter`, `ctrl-j`, `ctrl-m`, and `ctrl-enter` (`-m insert`, `end-selection execute`) in `default` and `visual` modes, and updated `ctrl-c` in both modes to reset repeat count, register, and selection state cleanly.
+- Fixed forward-selection deletion and change in `__fish_helix_delete_noyank` (and routed `*` primary-register `d`/`c` through it) to replace the buffer atomically via `commandline -r` and preserve insert-mode cursor positioning without `inclusive` EOF clamping.
+- Rewrote `ms<char>` (`__fish_helix_surround_add`) to resolve word bounds directly and replace atomically via `commandline -r`, and fixed newline preservation in `md<char>` and `mr<old><new>`.
+- Fixed `X` (`__fish_helix_extend_to_line_bounds`) for multiline forward and backward selections by computing line offsets directly from the buffer.
+- Fixed multiline `commandline -b` / `commandline -s` list-flattening bugs across word motions, line bounds, indentation, textobjects, trim, replace, surround, clipboard replace, and the `%` register by capturing with double-quoted command substitution (`"$(...)"`).
+- Replaced `seq`-based cursor-stepping loops with `while` loops so zero-length steps behave reliably when `seq 0` emits `1 0` (e.g. stock macOS `/usr/bin/seq`).
+- Fixed `__fish_helix_atuin_search` fallback when `atuin` is unavailable to switch to insert mode and invoke `commandline -f history-pager repaint-mode`.
+- Fixed `or`/`and` precedence in `fish_helix_cursor` so pre-existing `fish_cursor_replace_one` settings are preserved.
+- Fixed `__fish_helix_show_registers` interpreting backslash escapes inside register values by printing with `printf '%s\n'` instead of `printf '%b'`.
+- Fixed handler and prompt cleanup in `__fish_helix_key_bindings_remove_handlers` (erasing `__fish_helix_cursor*` helpers/handlers) and `_t68k_fish_helix_uninstall` (restoring `__fish_helix_original_mode_prompt` to `fish_mode_prompt`).
+
+## [0.1.0] - 2026-10-20
+
+### Added
+
+- Core Helix selection-first modal keybindings (`fish_helix_key_bindings`) supporting Normal (`default`), Insert (`insert`), Select (`visual`), and Replace (`replace_one`) modes, plus `t68k_fish_helix_enable` / `t68k_fish_helix_disable` and Fisher/OMF plugin lifecycle hooks (`conf.d/t68k_fish_helix.fish`).
+- Dynamic terminal cursor styling (`fish_helix_cursor`) and standalone modal prompt badge (`fish_helix_mode_prompt`) with auto-detection for Tide, Starship, and Hydro.
+- Custom selection-oriented word/BIGWORD motions (`w`, `b`, `e`, `W`, `B`, `E`), character jump motions (`f`, `F`, `t`, `T`, `Alt+.`, `Alt+,`, and `<Enter>` line-bound jumps), Goto navigation (`gh`, `gl`, `gs`, `gg`, `ge`, `gt`, `gb`, `gp`, `gm`), and numeric repeat count prefixes (`1`–`9`, `0`).
+- Selection and multiline editing commands: line selection and bounds (`x`, `X`, `Alt+x`), buffer select (`%`), selection collapse/flip/trim/direction (`;`, `Alt+;`, `_`, `Alt+:`), line joining (`J`, `Alt+J`), indentation (`>`, `<`), single-char/selection replace (`r<char>`), case conversions (`~`, `` ` ``, ``Alt+` ``), undo/redo (`u`, `U`), and line comment toggling (`#`, `<space>c`).
+- Match & surround operations (`mm`, `ms`, `md`, `mr`) and textobject selections (`mi`, `ma` for quotes, brackets/aliases `b`/`r`/`B`, and `w`/`W`).
+- Full Helix register support (`"a`–`"z`, `"A`–`"Z`, `"0`–`"9`, `"+`, `"*`, `"_`, `""`, `"/`, `":`, `"%`) with `<space>"` register inspector, register-aware `d`/`c`/`y`/`p`/`P`/`R`, and `<space>` system clipboard/editor/completion bindings (`<space>y`, `<space>p`, `<space>R`, `<space>e`, `<space>f`, `Ctrl-x Ctrl-e`).
+- History search (`/`, `?`, `Ctrl-r`, `<space>b`, `n`, `N`) with configurable Atuin integration (`fish_helix_atuin`, `fish_helix_atuin_up`) and native `history-pager` fallback.
+- Interactive keybindings cheatsheet (`<space>?`, `<space>h`) and automated unit/regression test suite (`tests/test_helix_bindings.fish`).
+
