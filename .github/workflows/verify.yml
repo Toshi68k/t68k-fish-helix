@@ -1,0 +1,90 @@
+name: Verify
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify Plugin on (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7 (7.0.1)
+
+      - name: Install Fish 4 (Ubuntu)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-add-repository -y ppa:fish-shell/release-4
+          sudo apt-get update
+          sudo apt-get install -y fish
+
+      - name: Install Fish 4 (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew update
+          if brew list --formula fish >/dev/null 2>&1; then
+            brew upgrade fish
+          else
+            brew install fish
+          fi
+
+      - name: Check environment versions
+        id: env
+        shell: bash
+        run: |
+          fish_ver="$(fish --version)"
+          py_ver="$(python3 --version 2>&1 || echo 'unavailable')"
+          echo "fish_version=${fish_ver}" >> "$GITHUB_OUTPUT"
+          echo "python_version=${py_ver}" >> "$GITHUB_OUTPUT"
+          echo "Fish: ${fish_ver}"
+          echo "Python: ${py_ver}"
+          fish_major="$(echo "$fish_ver" | sed -nE 's/.*version ([0-9]+)\..*/\1/p')"
+          if [ -z "$fish_major" ] || [ "$fish_major" -lt 4 ]; then
+            echo "::error::Fish 4.0+ is required, found: ${fish_ver}"
+            exit 1
+          fi
+
+      - name: Run test suite
+        id: run_tests
+        shell: bash
+        run: |
+          set -o pipefail
+          start_ts=$(date +%s)
+          set +e
+          fish tests/test_helix_bindings.fish 2>&1 | tee "$RUNNER_TEMP/test-output.log"
+          test_exit=$?
+          set -e
+          end_ts=$(date +%s)
+          duration=$((end_ts - start_ts))
+          echo "duration=${duration}" >> "$GITHUB_OUTPUT"
+          echo "exit_code=${test_exit}" >> "$GITHUB_OUTPUT"
+          exit "$test_exit"
+
+      - name: Write GitHub Actions test summary
+        if: always()
+        shell: bash
+        env:
+          TEST_LOG: ${{ runner.temp }}/test-output.log
+          RUNNER_LABEL: ${{ matrix.os }} (${{ runner.os }}/${{ runner.arch }})
+          FISH_VERSION: ${{ steps.env.outputs.fish_version }}
+          PYTHON_VERSION: ${{ steps.env.outputs.python_version }}
+          TEST_DURATION: ${{ steps.run_tests.outputs.duration }}
+          TEST_EXIT_CODE: ${{ steps.run_tests.outputs.exit_code }}
+          TEST_OUTCOME: ${{ steps.run_tests.outcome }}
+        run: python3 .github/scripts/summarize_tests.py
