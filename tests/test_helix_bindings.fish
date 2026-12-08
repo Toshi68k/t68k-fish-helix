@@ -65,7 +65,7 @@ assert_contains "$bind_percent" "begin-selection" "% in normal mode selects buff
 
 # mm jumps matching bracket in Helix (Vim uses %)
 set -l bind_mm (bind -M default m,m | string trim)
-assert_contains "$bind_mm" "jump-to-matching-bracket" "mm in normal mode jumps matching bracket (Helix)"
+assert_contains "$bind_mm" "__fish_helix_match_bracket" "mm in normal mode jumps matching bracket (Helix)"
 
 # Undo / Redo: u is undo, U is redo (Helix)
 set -l bind_u (bind -M default u | string trim)
@@ -113,7 +113,7 @@ set -l bind_sp_y (bind -M default ' ',y | string trim)
 assert_contains "$bind_sp_y" "fish_clipboard_copy" "<space>y copies to clipboard (Helix Space mode)"
 
 set -l bind_sp_p (bind -M default ' ',p | string trim)
-assert_contains "$bind_sp_p" "fish_clipboard_paste" "<space>p pastes from clipboard (Helix Space mode)"
+assert_contains "$bind_sp_p" "__fish_helix_paste_after '+'" "<space>p pastes from clipboard (Helix Space mode)"
 
 # Search / History in Normal mode
 set -l bind_slash (bind -M default / | string trim)
@@ -441,46 +441,50 @@ set -g fish_helix_atuin $orig_atuin
 echo
 echo "--- Testing Match Mode Extensions (Textobjects & Surround) ---"
 
-# Direct sequence bindings in default mode
-set -l bind_mi_quote (bind -M default m,i,\" | string trim)
-assert_contains "$bind_mi_quote" "__fish_helix_textobject i" "mi\" in normal mode binds to textobject inside quote"
+# Modal entry bindings in default and visual modes
+set -l bind_mi_def (bind -M default m,i | string trim)
+assert_contains "$bind_mi_def" "__fish_helix_enter_match_mode helix_textobject_inside default" "mi in normal mode enters helix_textobject_inside"
 
-set -l bind_ma_quote (bind -M default m,a,\" | string trim)
-assert_contains "$bind_ma_quote" "__fish_helix_textobject a" "ma\" in normal mode binds to textobject around quote"
+set -l bind_ma_def (bind -M default m,a | string trim)
+assert_contains "$bind_ma_def" "__fish_helix_enter_match_mode helix_textobject_around default" "ma in normal mode enters helix_textobject_around"
 
-set -l bind_mi_w (bind -M default m,i,w | string trim)
-assert_contains "$bind_mi_w" "__fish_helix_textobject i" "miw in normal mode binds to textobject inside word"
+set -l bind_md_def (bind -M default m,d | string trim)
+assert_contains "$bind_md_def" "__fish_helix_enter_match_mode helix_surround_delete default" "md in normal mode enters helix_surround_delete"
 
-set -l bind_ma_w (bind -M default m,a,w | string trim)
-assert_contains "$bind_ma_w" "__fish_helix_textobject a" "maw in normal mode binds to textobject around word"
+set -l bind_ms_def (bind -M default m,s | string trim)
+assert_contains "$bind_ms_def" "__fish_helix_enter_match_mode helix_surround_add default" "ms in normal mode enters helix_surround_add"
 
-set -l bind_mi_paren (bind -M default m,i,\( | string trim)
-assert_contains "$bind_mi_paren" "__fish_helix_textobject i" "mi( in normal mode binds to textobject inside paren"
+set -l bind_mr_def (bind -M default m,r | string trim)
+assert_contains "$bind_mr_def" "__fish_helix_enter_match_mode helix_surround_replace_old default" "mr in normal mode enters helix_surround_replace_old"
 
-set -l bind_mi_b (bind -M default m,i,b | string trim)
-assert_contains "$bind_mi_b" "__fish_helix_textobject i" "mib in normal mode binds to textobject inside paren alias"
+set -l bind_mi_vis (bind -M visual m,i | string trim)
+assert_contains "$bind_mi_vis" "__fish_helix_enter_match_mode helix_textobject_inside visual" "mi in visual mode enters helix_textobject_inside"
 
-set -l bind_md_quote (bind -M default m,d,\" | string trim)
-assert_contains "$bind_md_quote" "__fish_helix_surround_delete" "md\" in normal mode binds to surround delete quote"
+set -l bind_ma_vis (bind -M visual m,a | string trim)
+assert_contains "$bind_ma_vis" "__fish_helix_enter_match_mode helix_textobject_around visual" "ma in visual mode enters helix_textobject_around"
 
-set -l bind_ms_quote (bind -M default m,s,\" | string trim)
-assert_contains "$bind_ms_quote" "__fish_helix_surround_add" "ms\" in normal mode binds to surround add quote"
+set -l bind_md_vis (bind -M visual m,d | string trim)
+assert_contains "$bind_md_vis" "__fish_helix_enter_match_mode helix_surround_delete visual" "md in visual mode enters helix_surround_delete"
 
-set -l bind_mr_quote (bind -M default m,r,\",\' | string trim)
-assert_contains "$bind_mr_quote" "__fish_helix_surround_replace_direct" "mr\"' in normal mode binds to surround replace direct"
+set -l bind_ms_vis (bind -M visual m,s | string trim)
+assert_contains "$bind_ms_vis" "__fish_helix_enter_match_mode helix_surround_add visual" "ms in visual mode enters helix_surround_add"
 
-# Direct sequence bindings in visual mode
-set -l bind_vis_mi (bind -M visual m,i,\" | string trim)
-assert_contains "$bind_vis_mi" "__fish_helix_textobject i" "mi\" in visual mode binds to textobject inside quote"
+set -l bind_mr_vis (bind -M visual m,r | string trim)
+assert_contains "$bind_mr_vis" "__fish_helix_enter_match_mode helix_surround_replace_old visual" "mr in visual mode enters helix_surround_replace_old"
 
-set -l bind_vis_ma (bind -M visual m,a,\" | string trim)
-assert_contains "$bind_vis_ma" "__fish_helix_textobject a" "ma\" in visual mode binds to textobject around quote"
-
-set -l bind_vis_md (bind -M visual m,d,\" | string trim)
-assert_contains "$bind_vis_md" "__fish_helix_surround_delete" "md\" in visual mode binds to surround delete quote"
-
-set -l bind_vis_ms (bind -M visual m,s,\" | string trim)
-assert_contains "$bind_vis_ms" "__fish_helix_surround_add" "ms\" in visual mode binds to surround add quote"
+# Wildcard get-key dispatch bindings in minor match/surround modes
+for pair in \
+    "helix_textobject_inside textobject_i" \
+    "helix_textobject_around textobject_a" \
+    "helix_surround_add add" \
+    "helix_surround_delete delete" \
+    "helix_surround_replace_old replace_old" \
+    "helix_surround_replace_new replace_new"
+    set -l p (string split ' ' -- $pair)
+    set -l bind_wild (bind -M $p[1] '' | string trim)
+    assert_contains "$bind_wild" "get-key" "$p[1] wildcard uses get-key"
+    assert_contains "$bind_wild" "__fish_helix_match_dispatch $p[2]" "$p[1] wildcard dispatches $p[2]"
+end
 
 # Helper: __fish_helix_get_surround_pair with aliases (b, r, B)
 set -l pair_b (__fish_helix_get_surround_pair 'b')
@@ -1266,11 +1270,13 @@ assert_contains "$bind_rep_def" "__fish_helix_prepare_replace" "r in default mod
 set -l bind_rep_vis (bind -M visual r | string trim)
 assert_contains "$bind_rep_vis" "__fish_helix_prepare_replace" "r in visual mode prepares character replace"
 
-set -l bind_rep_mode_a (bind -M replace_one a | string trim)
-assert_contains "$bind_rep_mode_a" "__fish_helix_execute_replace" "a in replace_one mode executes replace"
+set -l bind_rep_mode_wild (bind -M replace_one '' | string trim)
+assert_contains "$bind_rep_mode_wild" "get-key" "replace_one wildcard uses get-key"
+assert_contains "$bind_rep_mode_wild" "__fish_helix_execute_replace" "replace_one wildcard executes replace"
 
-set -l bind_rep_compat_a (bind -M helix_replace_one a | string trim)
-assert_contains "$bind_rep_compat_a" "__fish_helix_execute_replace" "a in helix_replace_one mode executes replace"
+set -l bind_rep_compat_wild (bind -M helix_replace_one '' | string trim)
+assert_contains "$bind_rep_compat_wild" "get-key" "helix_replace_one wildcard uses get-key"
+assert_contains "$bind_rep_compat_wild" "__fish_helix_execute_replace" "helix_replace_one wildcard executes replace"
 
 set -l test_prep_mode (fish -i --no-config -c "
     source $plugin_dir/functions/fish_helix_key_bindings.fish
@@ -1446,10 +1452,10 @@ echo "--- Testing Discovery & Navigation (Phase 4) ---"
 
 # gm (jump to matching bracket alias) bindings
 set -l bind_gm_def (bind -M default g,m | string trim)
-assert_contains "$bind_gm_def" "jump-to-matching-bracket" "gm in default mode jumps to matching bracket"
+assert_contains "$bind_gm_def" "__fish_helix_match_bracket" "gm in default mode jumps to matching bracket"
 
 set -l bind_gm_vis (bind -M visual g,m | string trim)
-assert_contains "$bind_gm_vis" "jump-to-matching-bracket" "gm in visual mode jumps to matching bracket"
+assert_contains "$bind_gm_vis" "__fish_helix_match_bracket" "gm in visual mode jumps to matching bracket"
 
 # <space>? and <space>h cheatsheet bindings
 set -l bind_sp_q_def (bind -M default ' ',? | string trim)
@@ -1643,25 +1649,27 @@ assert_contains "$bind_show_reg_def" "__fish_helix_show_registers" "<space>\" in
 set -l bind_show_reg_vis (bind -M visual ' "' | string trim)
 assert_contains "$bind_show_reg_vis" "__fish_helix_show_registers" "<space>\" in visual mode shows registers"
 
-set -l bind_reg_a (bind -M helix_register a | string trim)
-assert_contains "$bind_reg_a" "__fish_helix_set_active_register 'a'" "a in helix_register mode selects register a"
+set -l bind_reg_wild (bind -M helix_register '' | string trim)
+assert_contains "$bind_reg_wild" "get-key" "helix_register wildcard uses get-key"
+assert_contains "$bind_reg_wild" "__fish_helix_handle_register_key" "helix_register wildcard dispatches to __fish_helix_handle_register_key"
 
-set -l bind_reg_plus (bind -M helix_register '+' | string trim)
-assert_contains "$bind_reg_plus" "__fish_helix_set_active_register '+'" "+ in helix_register mode selects clipboard register +"
+set -l bind_reg_vis_wild (bind -M helix_register_visual '' | string trim)
+assert_contains "$bind_reg_vis_wild" "get-key" "helix_register_visual wildcard uses get-key"
+assert_contains "$bind_reg_vis_wild" "__fish_helix_handle_register_key" "helix_register_visual wildcard dispatches to __fish_helix_handle_register_key"
 
-set -l bind_reg_under (bind -M helix_register '_' | string trim)
-assert_contains "$bind_reg_under" "__fish_helix_set_active_register '_'" "_ in helix_register mode selects black hole register _"
-
-# Helper logic: __fish_helix_select_register transitions to helix_register
+# Helper logic: __fish_helix_select_register transitions to helix_register and preserves count
+set -g __fish_helix_count 3
 set -g fish_bind_mode default
 __fish_helix_select_register
 assert_equal "$fish_bind_mode" "helix_register" "__fish_helix_select_register switches to helix_register mode"
 assert_equal "$__fish_helix_prev_mode" "default" "__fish_helix_select_register records previous mode"
+assert_equal "$__fish_helix_count" "3" "__fish_helix_select_register preserves pending repeat count (for 3\"cp)"
 
-# Selecting a register restores previous mode
-__fish_helix_set_active_register a
-assert_equal "$fish_bind_mode" "default" "__fish_helix_set_active_register restores previous mode default"
-assert_equal "$__fish_helix_register" "a" "__fish_helix_set_active_register sets active register to a"
+# Selecting a register via __fish_helix_handle_register_key restores previous mode and normalizes case
+__fish_helix_handle_register_key A
+assert_equal "$fish_bind_mode" "default" "__fish_helix_handle_register_key restores previous mode default"
+assert_equal "$__fish_helix_register" "a" "__fish_helix_handle_register_key normalizes uppercase A to a"
+set -e __fish_helix_count
 
 # Helper logic: visual mode transitions to helix_register_visual and back
 set -g fish_bind_mode visual
@@ -1669,19 +1677,17 @@ __fish_helix_select_register
 assert_equal "$fish_bind_mode" "helix_register_visual" "__fish_helix_select_register in visual mode switches to helix_register_visual"
 assert_equal "$__fish_helix_prev_mode" "visual" "__fish_helix_select_register records visual mode"
 
-__fish_helix_set_active_register b
-assert_equal "$fish_bind_mode" "visual" "__fish_helix_set_active_register restores previous mode visual"
-assert_equal "$__fish_helix_register" "b" "__fish_helix_set_active_register sets active register to b from visual"
+__fish_helix_handle_register_key '+'
+assert_equal "$fish_bind_mode" "visual" "__fish_helix_handle_register_key restores previous mode visual"
+assert_equal "$__fish_helix_register" "+" "__fish_helix_handle_register_key sets active register to + from visual"
 
-# Direct chord bindings
-set -l bind_chord_by (bind -M default '",b,y' | string trim)
-assert_contains "$bind_chord_by" "__fish_helix_yank 'b'" "\",b,y in default mode directly yanks to register b"
-
-set -l bind_chord_bp (bind -M default '",b,p' | string trim)
-assert_contains "$bind_chord_bp" "__fish_helix_paste_after 'b'" "\",b,p in default mode directly pastes from register b"
-
-set -l bind_vis_chord_by (bind -M visual '",b,y' | string trim)
-assert_contains "$bind_vis_chord_by" "__fish_helix_yank 'b'" "\",b,y in visual mode directly yanks to register b"
+# Invalid register key in __fish_helix_handle_register_key cancels cleanly
+set -g fish_bind_mode visual
+__fish_helix_select_register
+__fish_helix_handle_register_key left
+assert_equal "$fish_bind_mode" "visual" "__fish_helix_handle_register_key restores mode on invalid/named key"
+set -l has_reg (set -q __fish_helix_register; and echo 1; or echo 0)
+assert_equal "$has_reg" "0" "__fish_helix_handle_register_key clears active register on invalid key"
 
 # Setting and getting registers
 __fish_helix_set_register "x" "hello register x"
@@ -1847,6 +1853,697 @@ set -l test_mode_restore (fish -i --no-config -c "
     echo \"\$mode_after_default:\$mode_after_visual\"
 " 2>&1 | tail -n 1 | string trim)
 assert_equal "$test_mode_restore" "default:visual" "__fish_helix_set_active_register restores default and visual modes correctly without mode lock"
+
+echo
+echo "--- Testing Phase 1 Critical Correctness Fixes ---"
+
+# 1. Enter and Ctrl-C bindings in default and visual modes
+for k in enter ctrl-j ctrl-m ctrl-enter
+    set -l bind_def_exec (bind -M default $k | string trim)
+    assert_contains "$bind_def_exec" "execute" "$k in default mode executes commandline"
+    assert_contains "$bind_def_exec" "-m insert" "$k in default mode returns to insert mode"
+
+    set -l bind_vis_exec (bind -M visual $k | string trim)
+    assert_contains "$bind_vis_exec" "end-selection" "$k in visual mode clears selection"
+    assert_contains "$bind_vis_exec" "execute" "$k in visual mode executes commandline"
+    assert_contains "$bind_vis_exec" "-m insert" "$k in visual mode returns to insert mode"
+end
+
+set -l bind_def_cc (bind -M default ctrl-c | string trim)
+assert_contains "$bind_def_cc" "clear-commandline" "ctrl-c in default mode clears commandline"
+assert_contains "$bind_def_cc" "end-selection" "ctrl-c in default mode clears selection"
+
+set -l bind_vis_cc (bind -M visual ctrl-c | string trim)
+assert_contains "$bind_vis_cc" "clear-commandline" "ctrl-c in visual mode clears commandline"
+assert_contains "$bind_vis_cc" "end-selection" "ctrl-c in visual mode clears selection"
+assert_contains "$bind_vis_cc" "-m default" "ctrl-c in visual mode returns to default mode"
+
+# 2. fish_helix_cursor preserves pre-set fish_cursor_replace_one (and/or precedence fix)
+set -l test_cursor_preset (fish --no-config -c "
+    set -g fish_cursor_replace_one block
+    set -g fish_cursor_helix_replace_one underscore
+    source $plugin_dir/functions/fish_helix_cursor.fish
+    fish_helix_cursor
+    echo \$fish_cursor_replace_one
+" 2>&1 | tail -n 1 | string trim)
+assert_equal "$test_cursor_preset" "block" "fish_helix_cursor preserves user-configured fish_cursor_replace_one"
+
+set -l test_cursor_inline_preset (fish --no-config -c "
+    set -g fish_cursor_replace_one block
+    set -g fish_cursor_helix_replace_one underscore
+    source $plugin_dir/functions/fish_helix_key_bindings.fish
+    fish_helix_cursor
+    echo \$fish_cursor_replace_one
+" 2>&1 | tail -n 1 | string trim)
+assert_equal "$test_cursor_inline_preset" "block" "inline fish_helix_cursor preserves user-configured fish_cursor_replace_one"
+
+# 3. __fish_helix_key_bindings_remove_handlers cleans up cursor handlers
+set -l test_cleanup_handlers (fish -i --no-config -c "
+    source $plugin_dir/functions/fish_helix_key_bindings.fish
+    fish_helix_key_bindings
+    set -l before (functions -q __fish_helix_cursor_handle; and echo 1; or echo 0)
+    set -g __fish_active_key_bindings fish_default_key_bindings
+    set -l after_c (functions -q __fish_helix_cursor; and echo 1; or echo 0)
+    set -l after_h (functions -q __fish_helix_cursor_handle; and echo 1; or echo 0)
+    set -l after_p (functions -q __fish_helix_cursor_handle_preexec; and echo 1; or echo 0)
+    printf '\nRESULT:%s:%s:%s:%s\n' \"\$before\" \"\$after_c\" \"\$after_h\" \"\$after_p\"
+" 2>&1 | string match -r 'RESULT:[01:]+' | string replace 'RESULT:' '')
+assert_equal "$test_cleanup_handlers" "1:0:0:0" "__fish_helix_key_bindings_remove_handlers erases cursor handlers"
+
+# 4. _t68k_fish_helix_uninstall restores original fish_mode_prompt
+set -l test_uninstall_restore (fish --no-config -c "
+    function fish_mode_prompt; echo -n ORIG_MODE; end
+    source $plugin_dir/conf.d/t68k_fish_helix.fish
+    _t68k_fish_helix_uninstall
+    set -l has_orig (functions -q __fish_helix_original_mode_prompt; and echo 1; or echo 0)
+    set -l restored (fish_mode_prompt)
+    echo \"\$has_orig:\$restored\"
+" 2>&1 | tail -n 1 | string trim)
+assert_equal "$test_uninstall_restore" "0:ORIG_MODE" "_t68k_fish_helix_uninstall restores original fish_mode_prompt"
+
+set -l test_uninstall_erase (fish --no-config -c "
+    functions -e fish_mode_prompt
+    source $plugin_dir/conf.d/t68k_fish_helix.fish
+    _t68k_fish_helix_uninstall
+    functions -q fish_mode_prompt; and echo 1; or echo 0
+" 2>&1 | tail -n 1 | string trim)
+assert_equal "$test_uninstall_erase" "0" "_t68k_fish_helix_uninstall erases fish_mode_prompt if none existed originally"
+
+# 5. __fish_helix_show_registers does not interpret escape sequences in register values
+set -l test_show_reg_escape (fish --no-config -c "
+    source $plugin_dir/functions/__fish_helix_register.fish
+    __fish_helix_set_register 'a' 'foo\nbar\tbaz'
+    __fish_helix_show_registers
+" 2>&1)
+assert_contains "$test_show_reg_escape" 'foo\nbar\tbaz' "__fish_helix_show_registers outputs literal backslashes without printf %b interpretation"
+
+# 6. __fish_helix_atuin_search fallback calls commandline -f history-pager repaint-mode
+set -l test_atuin_fallback (fish -i --no-config -c "
+    source $plugin_dir/functions/fish_helix_key_bindings.fish
+    functions -e _atuin_search
+    function atuin; return 1; end
+    function type; if contains -- atuin \$argv; return 1; end; builtin type \$argv; end
+    set -g pager_called 0
+    function commandline
+        if contains -- -f \$argv; and contains -- history-pager \$argv
+            set -g pager_called 1
+            return 0
+        end
+        builtin commandline \$argv
+    end
+    set -g fish_bind_mode default
+    __fish_helix_atuin_search
+    echo \"\$pager_called:\$fish_bind_mode\"
+" 2>&1 | tail -n 1 | string trim)
+assert_equal "$test_atuin_fallback" "1:insert" "__fish_helix_atuin_search fallback uses commandline -f history-pager repaint-mode"
+
+# 7. Real interactive Fish PTY regression tests (no commandline mocks)
+if type -q python3
+    set -l pty_out (env PLUGIN_DIR="$plugin_dir" python3 -c '
+import fcntl, os, pty, re, select, subprocess, termios, time
+
+plugin_dir = os.environ.get("PLUGIN_DIR")
+if not plugin_dir:
+    raise SystemExit("PLUGIN_DIR unset")
+
+init_cmd = f"""
+function fish_prompt; echo -n "P> "; end
+function fish_greeting; end
+function seq
+    if test (count $argv) -eq 1 -a "$argv[1]" = "0"
+        printf "1\\n0\\n"
+    else
+        command seq $argv
+    end
+end
+source {plugin_dir}/functions/fish_helix_key_bindings.fish
+fish_helix_key_bindings
+for m in insert default visual
+    bind -M $m \\\\cg '\''printf "\\nSTATE BUF=[%s] SEL=[%s] POS=[%s] MODE=[%s]\\n" "$(string join "\\\\n" -- (commandline -b))" "$(string join "\\\\n" -- (commandline -s))" "$(commandline -C)" "$fish_bind_mode"'\''
+end
+"""
+
+master, slave = pty.openpty()
+def setup_pty():
+    os.setsid()
+    fcntl.ioctl(slave, termios.TIOCSCTTY, 0)
+
+proc = subprocess.Popen(
+    ["fish", "--no-config", "-i", "--init-command", init_cmd],
+    stdin=slave,
+    stdout=slave,
+    stderr=slave,
+    preexec_fn=setup_pty,
+    close_fds=True,
+)
+os.close(slave)
+
+buf = b""
+def drain(timeout=0.15):
+    global buf
+    end = time.time() + timeout
+    while time.time() < end:
+        r, _, _ = select.select([master], [], [], 0.02)
+        if r:
+            try:
+                chunk = os.read(master, 4096)
+                if not chunk:
+                    break
+                buf += chunk
+            except OSError:
+                break
+
+def wait_for(needle, timeout=4.0):
+    global buf
+    end = time.time() + timeout
+    while time.time() < end:
+        drain(0.04)
+        if needle in buf:
+            return True
+    return False
+
+def send(data, pause=0.04):
+    os.write(master, data)
+    time.sleep(pause)
+    drain(0.04)
+
+if not wait_for(b"P> "):
+    os.close(master)
+    proc.kill()
+    proc.wait()
+    raise SystemExit("PTY prompt timeout")
+buf = b""
+
+# Case 1: Enter in Normal mode
+send(b"echo ENTER_NOR_OK")
+send(b"\x1b", 0.10)
+send(b"\r", 0.20)
+
+# Case 2: Enter in Visual mode
+send(b"echo ENTER_VIS_OK")
+send(b"\x1b", 0.10)
+send(b"v", 0.05)
+send(b"\r", 0.20)
+
+# Case 3: Forward selection delete_noyank (w + Alt+d)
+send(b"echo first second")
+send(b"\x1b", 0.10)
+send(b"gh", 0.05)
+send(b"w", 0.05)
+send(b"w", 0.05)
+send(b"\x1bd", 0.10)
+send(b"\x07", 0.10) # Ctrl-G -> STATE 1
+send(b"\x03", 0.08)
+
+# Case 4: Change selection (w + Alt+c) keeps insert mode cleanly
+send(b"i", 0.05)
+send(b"echo first second")
+send(b"\x1b", 0.10)
+send(b"gh", 0.05)
+send(b"w", 0.05)
+send(b"w", 0.05)
+send(b"\x1bc", 0.10)
+send(b"new ", 0.05)
+send(b"\x07", 0.10) # Ctrl-G -> STATE 2
+send(b"\x1b", 0.10)
+send(b"\x03", 0.08)
+
+# Case 5: Surround add at EOL without selection (ms")
+send(b"i", 0.05)
+send(b"echo hello")
+send(b"\x1b", 0.10)
+send(b"ms\"", 0.10)
+send(b"\x07", 0.10) # Ctrl-G -> STATE 3
+send(b"\x03", 0.08)
+
+# Case 6: Surround delete on multiline buffer (md")
+send(b"i", 0.05)
+send(b"echo \"one")
+send(b"\x1b\r", 0.08) # Alt+Enter newline
+send(b"two\"")
+send(b"\x1b", 0.10)
+send(b"md\"", 0.10)
+send(b"\x07", 0.10) # Ctrl-G -> STATE 4
+send(b"\x03", 0.08)
+
+# Case 7: Multiline X on forward selection selects full lines
+send(b"i", 0.05)
+send(b"line1")
+send(b"\x1b\r", 0.08)
+send(b"line2")
+send(b"\x1b", 0.10)
+send(b"gg", 0.05)
+send(b"v", 0.05)
+send(b"l", 0.05)
+send(b"j", 0.05)
+send(b"X", 0.10)
+send(b"\x07", 0.10) # Ctrl-G -> STATE 5
+send(b"\x03", 0.08)
+
+# Case 8: gs on unindented line with BSD seq 0 returning 1\n0 stays at col 0
+send(b"i", 0.05)
+send(b"echo hi")
+send(b"\x1b", 0.10)
+send(b"gs", 0.10)
+send(b"\x07", 0.10) # Ctrl-G -> STATE 6
+send(b"\x03", 0.08)
+
+send(b"exit\n", 0.15)
+drain(0.2)
+os.close(master)
+try:
+    proc.wait(timeout=2)
+except subprocess.TimeoutExpired:
+    proc.kill()
+    proc.wait()
+
+text = buf.decode("utf-8", errors="replace").replace("\r\n", "\n")
+print(text)
+' 2>&1 | string collect)
+
+    assert_contains "$pty_out" "ENTER_NOR_OK" "PTY: Enter executes command from Normal mode"
+    assert_contains "$pty_out" "ENTER_VIS_OK" "PTY: Enter executes command from Visual mode"
+
+    set -l pty_states (string match -r -a 'STATE BUF=\[[^\]]*\] SEL=\[[^\]]*\] POS=\[[^\]]*\] MODE=\[[^\]]*\]' -- "$pty_out")
+    assert_equal (count $pty_states) "6" "PTY: Captured all 6 interactive state checkpoints"
+    if test (count $pty_states) -ge 6
+        assert_equal "$pty_states[1]" "STATE BUF=[echo second] SEL=[] POS=[5] MODE=[default]" "PTY: w + Alt+d deletes forward selection cleanly"
+        assert_equal "$pty_states[2]" "STATE BUF=[echo new second] SEL=[] POS=[9] MODE=[insert]" "PTY: w + Alt+c enters insert mode at replaced word start"
+        assert_equal "$pty_states[3]" "STATE BUF=[echo \"hello\"] SEL=[] POS=[5] MODE=[default]" "PTY: ms\" wraps word at EOL atomically"
+        assert_equal "$pty_states[4]" 'STATE BUF=[echo one\ntwo] SEL=[] POS=[11] MODE=[default]' "PTY: md\" preserves multiline buffer"
+        assert_equal "$pty_states[5]" 'STATE BUF=[line1\nline2] SEL=[line1\nline2] POS=[10] MODE=[visual]' "PTY: Multiline X on forward selection selects both lines"
+        assert_equal "$pty_states[6]" "STATE BUF=[echo hi] SEL=[] POS=[0] MODE=[default]" "PTY: gs on unindented line stays at col 0 even with BSD seq 0"
+    end
+else
+    echo "  SKIP: python3 not available for interactive PTY tests"
+end
+
+# ==============================================================================
+# --- Testing Phase 2: Helix Semantics Alignment ---
+# ==============================================================================
+echo
+echo "--- Testing Phase 2: Helix Semantics Alignment ---"
+
+# 1. Binding & helper checks
+set -l bind_v_def (bind -M default v | string trim)
+assert_contains "$bind_v_def" "commandline --selection-start" "v in default mode preserves existing selection"
+
+set -l bind_f_def (bind -M default f | string trim)
+assert_contains "$bind_f_def" "end-selection begin-selection forward-jump" "f in default mode creates selection on jump"
+
+set -l bind_t_def (bind -M default t | string trim)
+assert_contains "$bind_t_def" "end-selection begin-selection forward-jump-till" "t in default mode creates selection on jump-till"
+
+set -l bind_F_def (bind -M default F | string trim)
+assert_contains "$bind_F_def" "end-selection begin-selection backward-jump" "F in default mode creates selection on backward jump"
+
+set -l bind_T_def (bind -M default T | string trim)
+assert_contains "$bind_T_def" "end-selection begin-selection backward-jump-till" "T in default mode creates selection on backward jump-till"
+
+set -l bind_f_enter_def (bind -M default f,enter | string trim)
+assert_contains "$bind_f_enter_def" "end-of-line" "f<Enter> in default mode selects to EOL without switching to visual"
+if string match -q -- "*-m visual*" "$bind_f_enter_def"
+    echo "  ✗ FAIL: f<Enter> in default mode should not force visual mode"
+    set failed (math $failed + 1)
+else
+    echo "  ✓ PASS: f<Enter> in default mode stays in default mode"
+    set passed (math $passed + 1)
+end
+
+set -l bind_sp_P_def (bind -M default ' ',P | string trim)
+assert_contains "$bind_sp_P_def" "__fish_helix_paste_before '+'" "<space>P in default mode pastes from clipboard before selection/cursor"
+set -l bind_sp_p_vis (bind -M visual ' ',p | string trim)
+assert_contains "$bind_sp_p_vis" "__fish_helix_paste_after '+'" "<space>p in visual mode pastes from clipboard after selection"
+set -l bind_sp_P_vis (bind -M visual ' ',P | string trim)
+assert_contains "$bind_sp_P_vis" "__fish_helix_paste_before '+'" "<space>P in visual mode pastes from clipboard before selection"
+
+set -l bind_tilde_def (bind -M default \~ | string trim)
+assert_contains "$bind_tilde_def" "__fish_helix_case togglecase-selection" "~ in default mode uses __fish_helix_case"
+set -l bind_grave_def (bind -M default \` | string trim)
+assert_contains "$bind_grave_def" "__fish_helix_case downcase-selection" "\` in default mode uses __fish_helix_case"
+set -l bind_alt_grave_def (bind -M default \e\` | string trim)
+assert_contains "$bind_alt_grave_def" "__fish_helix_case upcase-selection" "Alt-\` in default mode uses __fish_helix_case"
+set -l bind_tilde_vis (bind -M visual \~ | string trim)
+assert_contains "$bind_tilde_vis" "__fish_helix_case togglecase-selection" "~ in visual mode uses __fish_helix_case"
+
+# 2. Unit test: __fish_helix_yank does not mutate buffer
+set -l test_yank_nonmutating (fish -i --no-config -c "
+    source $plugin_dir/functions/fish_helix_key_bindings.fish
+    commandline -r -- 'alpha beta'
+    commandline -C 2
+    __fish_helix_yank 'a'
+    printf '%s:%s\n' (builtin commandline -b) \"\$__fish_helix_reg_a\"
+" 2>&1 | tail -n 1 | string trim)
+assert_equal "$test_yank_nonmutating" "alpha beta:p" "yank into named register captures char without mutating buffer"
+
+# 3. Real interactive Fish PTY tests for Phase 2 (both inline and standalone autoloading)
+if type -q python3
+    set -l pty2_out (env PLUGIN_DIR="$plugin_dir" python3 -c '
+import fcntl, os, pty, select, subprocess, termios, time
+
+plugin_dir = os.environ.get("PLUGIN_DIR")
+
+def run_pty_session(init_cmd, steps):
+    master, slave = pty.openpty()
+    def setup_pty():
+        os.setsid()
+        fcntl.ioctl(slave, termios.TIOCSCTTY, 0)
+    proc = subprocess.Popen(
+        ["fish", "--no-config", "-i", "--init-command", init_cmd],
+        stdin=slave, stdout=slave, stderr=slave,
+        preexec_fn=setup_pty, close_fds=True,
+    )
+    os.close(slave)
+    buf = b""
+    def drain(timeout=0.12):
+        nonlocal buf
+        end = time.time() + timeout
+        while time.time() < end:
+            r, _, _ = select.select([master], [], [], 0.02)
+            if r:
+                try:
+                    chunk = os.read(master, 4096)
+                    if not chunk:
+                        break
+                    buf += chunk
+                except OSError:
+                    break
+    def wait_for(needle, timeout=4.0):
+        end = time.time() + timeout
+        while time.time() < end:
+            drain(0.04)
+            if needle in buf:
+                return True
+        return False
+    def send(data, pause=0.05):
+        os.write(master, data)
+        time.sleep(pause)
+        drain(0.04)
+
+    if not wait_for(b"P> "):
+        os.close(master)
+        proc.kill()
+        proc.wait()
+        raise SystemExit("PTY prompt timeout")
+    buf = b""
+
+    for data, pause in steps:
+        send(data, pause)
+
+    send(b"exit\n", 0.15)
+    drain(0.2)
+    os.close(master)
+    try:
+        proc.wait(timeout=2)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        proc.wait()
+    return buf.decode("utf-8", errors="replace").replace("\r\n", "\n")
+
+state_hook = r"""
+function fish_prompt; echo -n "P> "; end
+function fish_greeting; end
+for m in insert default visual
+    bind -M $m \\cg '\''printf "\\nP2 BUF=[%s] SEL=[%s] POS=[%s] MODE=[%s] KR=[%s]\\n" "$(string join "\\\\n" -- (commandline -b))" "$(string join "\\\\n" -- (commandline -s))" "$(commandline -C)" "$fish_bind_mode" "$fish_killring[1]"'\''
+end
+"""
+
+inline_init = f"""
+source {plugin_dir}/functions/fish_helix_key_bindings.fish
+fish_helix_key_bindings
+{state_hook}
+"""
+
+steps = [
+    # 1: Empty-register p at EOL falls back to Fish killring after Ctrl-W, and subsequent "ay leaves kill-ring intact
+    (b"one two", 0.05), (b"\x17", 0.06), (b"three", 0.05), (b"\x1b", 0.08), (b"p", 0.06), (b"\"ay", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 2: f in Normal mode creates selection (fe + d deletes abcde -> fgh)
+    (b"i", 0.04), (b"abcdefgh", 0.05), (b"\x1b", 0.08), (b"gh", 0.04), (b"fe", 0.06), (b"d", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 3: f<Enter> stays in default mode and selects to EOL
+    (b"i", 0.04), (b"echo abc", 0.05), (b"\x1b", 0.08), (b"gh", 0.04), (b"f\r", 0.08), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 4: v preserves existing selection (w then v l extends from word selection)
+    (b"i", 0.04), (b"alpha beta", 0.05), (b"\x1b", 0.08), (b"gh", 0.04), (b"w", 0.05), (b"v", 0.05), (b"l", 0.05), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 5: p pastes AFTER active selection without replacing (alpha + beta -> alpha betaalpha )
+    (b"i", 0.04), (b"alpha beta", 0.05), (b"\x1b", 0.08), (b"gh", 0.04), (b"w", 0.05), (b"y", 0.05), (b"w", 0.05), (b"p", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 6: P pastes BEFORE active selection without replacing
+    (b"i", 0.04), (b"alpha beta", 0.05), (b"\x1b", 0.08), (b"gh", 0.04), (b"w", 0.05), (b"y", 0.05), (b"w", 0.05), (b"P", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 7: R replaces active selection (cursor clamped to 11 in inclusive normal mode)
+    (b"i", 0.04), (b"alpha beta", 0.05), (b"\x1b", 0.08), (b"gh", 0.04), (b"w", 0.05), (b"y", 0.05), (b"w", 0.05), (b"R", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 8: Non-mutating y: ~ creates undoable edit, then w y u undoes ~ without deleting text
+    (b"i", 0.04), (b"alpha", 0.05), (b"\x1b", 0.08), (b"~", 0.06), (b"gh", 0.04), (b"w", 0.05), (b"y", 0.05), (b"u", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 9: ~, `, Alt-` on selection and single char at EOL
+    (b"i", 0.04), (b"hello world", 0.05), (b"\x1b", 0.08), (b"gh", 0.04), (b"w", 0.05), (b"~", 0.06), (b"gl", 0.04), (b"~", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 10: 1-char word selection fix in normal w ("a b c")
+    (b"i", 0.04), (b"a b c", 0.05), (b"\x1b", 0.08), (b"gh", 0.04), (b"w", 0.05), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 11: 1-char word selection fix in visual w ("a b c")
+    (b"i", 0.04), (b"a b c", 0.05), (b"\x1b", 0.08), (b"gh", 0.04), (b"v", 0.04), (b"w", 0.05), (b"w", 0.05), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 12: Count leak prevention: 3 gh w moves 1 word, not 3
+    (b"i", 0.04), (b"one two three four", 0.05), (b"\x1b", 0.08), (b"3", 0.04), (b"gh", 0.05), (b"w", 0.05), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 13: mm on <> and ""
+    (b"i", 0.04), (b"echo <ok> \"qt\"", 0.05), (b"\x1b", 0.08), (b"gh", 0.04), (b"f<", 0.05), (b"mm", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    (b"i", 0.04), (b"echo <ok> \"qt\"", 0.05), (b"\x1b", 0.08), (b"gh", 0.04), (b"f\"", 0.05), (b"mm", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+]
+
+print("===INLINE===")
+print(run_pty_session(inline_init, steps))
+
+# Verify Fisher-style autoloading from functions/ without pre-sourcing standalone files
+autoload_init = f"""
+set -p fish_function_path {plugin_dir}/functions
+fish_helix_key_bindings
+{state_hook}
+"""
+autoload_steps = [
+    (b"abcdefgh", 0.05), (b"\x1b", 0.08), (b"gh", 0.04), (b"fe", 0.06), (b"d", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    (b"i", 0.04), (b"echo <ok>", 0.05), (b"\x1b", 0.08), (b"gh", 0.04), (b"f<", 0.05), (b"mm", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+]
+print("===AUTOLOAD===")
+print(run_pty_session(autoload_init, autoload_steps))
+' 2>&1 | string collect)
+
+    set -l inline_part (string split "===AUTOLOAD===" -- "$pty2_out")[1]
+    set -l autoload_part (string split "===AUTOLOAD===" -- "$pty2_out")[2]
+
+    set -l p2_states (string match -r -a 'P2 BUF=\[[^\]]*\] SEL=\[[^\]]*\] POS=\[[^\]]*\] MODE=\[[^\]]*\] KR=\[[^\]]*\]' -- "$inline_part")
+    assert_equal (count $p2_states) "14" "PTY Phase 2: Captured all 14 interactive checkpoints"
+    if test (count $p2_states) -ge 14
+        assert_equal "$p2_states[1]" "P2 BUF=[one threetwo] SEL=[] POS=[11] MODE=[default] KR=[two]" "PTY: empty-register p falls back to Fish kill-ring and \"ay leaves kill-ring intact"
+        assert_equal "$p2_states[2]" "P2 BUF=[fgh] SEL=[] POS=[0] MODE=[default] KR=[abcde]" "PTY: f in Normal mode creates selection deleted by d"
+        assert_equal "$p2_states[3]" "P2 BUF=[echo abc] SEL=[echo abc] POS=[7] MODE=[default] KR=[abcde]" "PTY: f<Enter> selects to EOL and stays in default mode"
+        assert_equal "$p2_states[4]" "P2 BUF=[alpha beta] SEL=[alpha b] POS=[6] MODE=[visual] KR=[abcde]" "PTY: v preserves existing selection before extending"
+        assert_equal "$p2_states[5]" "P2 BUF=[alpha betaalpha ] SEL=[] POS=[15] MODE=[default] KR=[abcde]" "PTY: p pastes after active selection without replacing it"
+        assert_equal "$p2_states[6]" "P2 BUF=[alpha alpha beta] SEL=[] POS=[11] MODE=[default] KR=[abcde]" "PTY: P pastes before active selection without replacing it"
+        assert_equal "$p2_states[7]" "P2 BUF=[alpha alpha ] SEL=[] POS=[11] MODE=[default] KR=[abcde]" "PTY: R replaces active selection with yanked register"
+        assert_equal "$p2_states[8]" "P2 BUF=[alpha] SEL=[] POS=[4] MODE=[default] KR=[abcde]" "PTY: non-mutating yank allows u to undo prior edit without deleting text"
+        assert_equal "$p2_states[9]" "P2 BUF=[HELLO worlD] SEL=[] POS=[10] MODE=[default] KR=[abcde]" "PTY: ~ toggles case of active selection and EOL single char"
+        assert_equal "$p2_states[10]" "P2 BUF=[a b c] SEL=[a ] POS=[1] MODE=[default] KR=[abcde]" "PTY: normal w selects 1-char word and trailing space cleanly"
+        assert_equal "$p2_states[11]" "P2 BUF=[a b c] SEL=[a b ] POS=[3] MODE=[visual] KR=[abcde]" "PTY: visual w selects consecutive 1-char words cleanly"
+        assert_equal "$p2_states[12]" "P2 BUF=[one two three four] SEL=[one ] POS=[3] MODE=[default] KR=[abcde]" "PTY: count cleared on uncounted gh so subsequent w moves 1 word"
+        assert_equal "$p2_states[13]" "P2 BUF=[echo <ok> \"qt\"] SEL=[] POS=[8] MODE=[default] KR=[abcde]" "PTY: mm jumps to matching > bracket"
+        assert_equal "$p2_states[14]" "P2 BUF=[echo <ok> \"qt\"] SEL=[] POS=[13] MODE=[default] KR=[abcde]" "PTY: mm jumps to matching quote"
+    end
+
+    set -l p2_auto_states (string match -r -a 'P2 BUF=\[[^\]]*\] SEL=\[[^\]]*\] POS=\[[^\]]*\] MODE=\[[^\]]*\] KR=\[[^\]]*\]' -- "$autoload_part")
+    assert_equal (count $p2_auto_states) "2" "PTY Autoload: Captured both Fisher-style autoload checkpoints"
+    if test (count $p2_auto_states) -ge 2
+        assert_equal "$p2_auto_states[1]" "P2 BUF=[fgh] SEL=[] POS=[0] MODE=[default] KR=[abcde]" "PTY Autoload: fe d works via fish_function_path"
+        assert_equal "$p2_auto_states[2]" "P2 BUF=[echo <ok>] SEL=[] POS=[8] MODE=[default] KR=[abcde]" "PTY Autoload: mm on <> works via fish_function_path"
+    end
+else
+    echo "  SKIP: python3 not available for interactive PTY tests"
+end
+
+# ==============================================================================
+# --- Testing Phase 3: Deduplication & Fish 4 get-key Modernization ---
+# ==============================================================================
+echo
+echo "--- Testing Phase 3: Deduplication & Fish 4 get-key Modernization ---"
+
+# 1. Single-source-of-truth: zero duplicated helper definitions in fish_helix_key_bindings.fish
+set -l kb_funcs (string match -r '^[[:space:]]*function [a-zA-Z0-9_]+' < $plugin_dir/functions/fish_helix_key_bindings.fish | string trim | string replace 'function ' '')
+set -l helper_funcs
+for hf in $plugin_dir/functions/__fish_helix_*.fish $plugin_dir/functions/fish_helix_cursor.fish
+    set -a helper_funcs (string match -r '^[[:space:]]*function [a-zA-Z0-9_]+' < $hf | string trim | string replace 'function ' '')
+end
+set -l dup_count 0
+for fn in $kb_funcs
+    if contains -- $fn $helper_funcs
+        set dup_count (math $dup_count + 1)
+    end
+end
+assert_equal "$dup_count" "0" "fish_helix_key_bindings.fish contains zero duplicated helper definitions"
+
+# 2. Binding count reduction via wildcard get-key (2,075 -> ~522)
+set -l total_binds (count (bind))
+if test $total_binds -lt 600
+    echo "  ✓ PASS: Total active bindings reduced to $total_binds (< 600, down from 2,075)"
+    set passed (math $passed + 1)
+else
+    echo "  ✗ FAIL: Expected total bindings < 600 after get-key refactor, got $total_binds"
+    set failed (math $failed + 1)
+end
+
+for minor in replace_one helix_replace_one helix_register helix_register_visual helix_surround_add helix_surround_delete helix_surround_replace_old helix_surround_replace_new helix_textobject_inside helix_textobject_around
+    set -l mc (count (bind -M $minor))
+    if test $mc -le 10
+        echo "  ✓ PASS: Minor mode $minor uses minimal bindings ($mc <= 10)"
+        set passed (math $passed + 1)
+    else
+        echo "  ✗ FAIL: Expected minor mode $minor to have <= 10 bindings, got $mc"
+        set failed (math $failed + 1)
+    end
+end
+
+# 3. Mode prompt reports [MAT] for all new match/surround minor modes
+for m in helix_surround_add helix_surround_delete helix_surround_replace_old helix_surround_replace_new helix_textobject_inside helix_textobject_around
+    set -l old_mode $fish_bind_mode
+    set -g fish_bind_mode $m
+    set -l mp (fish_helix_mode_prompt | string replace -r '\e\[[0-9;]*m' '' | string trim)
+    assert_equal "$mp" "[MAT]" "fish_helix_mode_prompt displays [MAT] for $m"
+    set -g fish_bind_mode $old_mode
+end
+
+# 4. Unit tests: __fish_helix_execute_replace safely ignores empty and multi-char $fish_key
+set -l test_rep_guard (fish -i --no-config -c "
+    source $plugin_dir/functions/fish_helix_key_bindings.fish
+    commandline -r -- 'cat'
+    commandline -C 1
+    __fish_helix_prepare_replace
+    __fish_helix_execute_replace ''
+    set -l after_empty \"\$(builtin commandline -b):\$fish_bind_mode\"
+    __fish_helix_prepare_replace
+    __fish_helix_execute_replace 'left'
+    set -l after_left \"\$(builtin commandline -b):\$fish_bind_mode\"
+    echo \"\$after_empty|\$after_left\"
+" 2>&1 | tail -n 1 | string trim)
+assert_equal "$test_rep_guard" "cat:default|cat:default" "__fish_helix_execute_replace aborts cleanly on empty and multi-char named keys"
+
+# 5. Real interactive Fish PTY tests for Fish 4 get-key bindings
+if type -q python3
+    set -l pty3_out (env PLUGIN_DIR="$plugin_dir" python3 -c '
+import fcntl, os, pty, select, subprocess, termios, time
+
+plugin_dir = os.environ.get("PLUGIN_DIR")
+
+state_hook = r"""
+function fish_prompt; echo -n "P> "; end
+function fish_greeting; end
+for m in insert default visual replace_one helix_register helix_register_visual helix_surround_add helix_surround_delete helix_surround_replace_old helix_surround_replace_new helix_textobject_inside helix_textobject_around
+    bind -M $m ctrl-g '\''printf "\\nP3 BUF=[%s] SEL=[%s] POS=[%s] MODE=[%s] REG=[%s] OLD=[%s]\\n" "$(string join "\\\\n" -- (commandline -b))" "$(string join "\\\\n" -- (commandline -s))" "$(commandline -C)" "$fish_bind_mode" "$__fish_helix_reg_default" "$__fish_helix_surround_old"'\''
+end
+"""
+
+init_cmd = f"""
+set -p fish_function_path {plugin_dir}/functions
+fish_helix_key_bindings
+{state_hook}
+"""
+
+master, slave = pty.openpty()
+def setup_pty():
+    os.setsid()
+    fcntl.ioctl(slave, termios.TIOCSCTTY, 0)
+
+proc = subprocess.Popen(
+    ["fish", "--no-config", "-i", "--init-command", init_cmd],
+    stdin=slave, stdout=slave, stderr=slave,
+    preexec_fn=setup_pty, close_fds=True,
+)
+os.close(slave)
+
+buf = b""
+def drain(timeout=0.12):
+    global buf
+    end = time.time() + timeout
+    while time.time() < end:
+        r, _, _ = select.select([master], [], [], 0.02)
+        if r:
+            try:
+                chunk = os.read(master, 4096)
+                if not chunk:
+                    break
+                buf += chunk
+            except OSError:
+                break
+
+def wait_for(needle, timeout=4.0):
+    end = time.time() + timeout
+    while time.time() < end:
+        drain(0.04)
+        if needle in buf:
+            return True
+    return False
+
+def send(data, pause=0.05):
+    os.write(master, data)
+    time.sleep(pause)
+    drain(0.04)
+
+if not wait_for(b"P> "):
+    os.close(master)
+    proc.kill()
+    proc.wait()
+    raise SystemExit("PTY3 prompt timeout")
+buf = b""
+
+steps = [
+    # 1: r replaces char, quote, backslash, and UTF-8 char (cat -> cot -> c"t -> c"\ -> c"é)
+    (b"cat", 0.05), (b"\x1b", 0.08), (b"h", 0.04), (b"ro", 0.06), (b"r\"", 0.06), (b"l", 0.04), (b"r\x5c", 0.06), (b"r", 0.04), ("é".encode("utf-8"), 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 2: r on visual selection (v ll rx: foo bar -> xxx bar)
+    (b"i", 0.04), (b"foo bar", 0.05), (b"\x1b", 0.08), (b"gh", 0.04), (b"v", 0.04), (b"ll", 0.04), (b"rx", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 3: r <Esc>, r <Left>, r <Backspace> abort cleanly without mutating buffer
+    (b"i", 0.04), (b"keep", 0.05), (b"\x1b", 0.08), (b"h", 0.04), (b"r\x1b", 0.06), (b"r\x1b[D", 0.06), (b"r\x7f", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 4: "by + "bp, then 3"cp and "c3p (count before and after ")
+    (b"i", 0.04), (b"ab", 0.05), (b"\x1b", 0.08), (b"h", 0.04), (b"\"by", 0.06), (b"\"bp", 0.06), (b"\"cy", 0.06), (b"3\"cp", 0.06), (b"\"c3p", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 5: v w "ay + gh "aP in visual mode via get-key
+    (b"i", 0.04), (b"hello world", 0.05), (b"\x1b", 0.08), (b"gh", 0.04), (b"v", 0.04), (b"w", 0.05), (b"\"ay", 0.06), (b"gh", 0.04), (b"\"aP", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 6: "_d does not clobber default register, and "<Esc> cancels cleanly
+    (b"i", 0.04), (b"xyz", 0.05), (b"\x1b", 0.08), (b"gh", 0.04), (b"\"_d", 0.06), (b"\"\x1b", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 7: mi" selects inside quotes via get-key
+    (b"i", 0.04), (b"echo \"hi\"", 0.05), (b"\x1b", 0.08), (b"h", 0.04), (b"mi\"", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 8: arbitrary surround delimiter ms* and mr*= via get-key
+    (b"i", 0.04), (b"echo word", 0.05), (b"\x1b", 0.08), (b"ms*", 0.06), (b"mr*=", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 9: visual selection surround v ll ms"
+    (b"i", 0.04), (b"abcdef", 0.05), (b"\x1b", 0.08), (b"gh", 0.04), (b"v", 0.04), (b"ll", 0.05), (b"ms\"", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 10: mr"<Esc> cancels replace_new cleanly and clears __fish_helix_surround_old
+    (b"i", 0.04), (b"echo \"hi\"", 0.05), (b"\x1b", 0.08), (b"mr\"\x1b", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 11: failed v md$ restores visual mode cleanly without getting stuck in MAT
+    (b"i", 0.04), (b"plain", 0.05), (b"\x1b", 0.08), (b"gh", 0.04), (b"v", 0.04), (b"l", 0.04), (b"md$", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+]
+
+for data, pause in steps:
+    send(data, pause)
+
+send(b"exit\n", 0.15)
+drain(0.2)
+os.close(master)
+try:
+    proc.wait(timeout=2)
+except subprocess.TimeoutExpired:
+    proc.kill()
+    proc.wait()
+
+print(buf.decode("utf-8", errors="replace").replace("\r\n", "\n"))
+' 2>&1 | string collect)
+
+    set -l p3_states (string match -r -a 'P3 BUF=\[[^\]]*\] SEL=\[[^\]]*\] POS=\[[^\]]*\] MODE=\[[^\]]*\] REG=\[[^\]]*\] OLD=\[[^\]]*\]' -- "$pty3_out")
+    assert_equal (count $p3_states) "11" "PTY Phase 3: Captured all 11 Fish 4 get-key checkpoints"
+    if test (count $p3_states) -ge 11
+        assert_equal "$p3_states[1]" 'P3 BUF=[c"é] SEL=[] POS=[2] MODE=[default] REG=[] OLD=[]' "PTY: r<char> supports quotes, backslashes, and UTF-8 via get-key"
+        assert_equal "$p3_states[2]" 'P3 BUF=[xxx bar] SEL=[] POS=[0] MODE=[default] REG=[] OLD=[]' "PTY: r replaces visual selection cleanly"
+        assert_equal "$p3_states[3]" 'P3 BUF=[keep] SEL=[] POS=[2] MODE=[default] REG=[] OLD=[]' "PTY: r<Esc>, r<Left>, r<Backspace> abort cleanly"
+        assert_equal "$p3_states[4]" 'P3 BUF=[aaaaaaaab] SEL=[] POS=[7] MODE=[default] REG=[a] OLD=[]' "PTY: \"by, \"bp, 3\"cp, and \"c3p all work via get-key"
+        assert_equal "$p3_states[5]" 'P3 BUF=[hello hello world] SEL=[] POS=[5] MODE=[default] REG=[hello ] OLD=[]' "PTY: v w \"ay and \"aP work in visual/default modes"
+        assert_equal "$p3_states[6]" 'P3 BUF=[yz] SEL=[] POS=[0] MODE=[default] REG=[hello ] OLD=[]' "PTY: \"_d preserves default register and \"<Esc> cancels"
+        assert_equal "$p3_states[7]" 'P3 BUF=[echo "hi"] SEL=[hi] POS=[7] MODE=[visual] REG=[hello ] OLD=[]' "PTY: mi\" selects inside quotes via get-key"
+        assert_equal "$p3_states[8]" 'P3 BUF=[echo =word=] SEL=[] POS=[5] MODE=[default] REG=[hello ] OLD=[]' "PTY: ms* and mr*= work with arbitrary surround delimiters"
+        assert_equal "$p3_states[9]" 'P3 BUF=["abc"def] SEL=[] POS=[0] MODE=[default] REG=[hello ] OLD=[]' "PTY: v ll ms\" surrounds visual selection via get-key"
+        assert_equal "$p3_states[10]" 'P3 BUF=[echo "hi"] SEL=[] POS=[8] MODE=[default] REG=[hello ] OLD=[]' "PTY: mr\"<Esc> restores default mode and clears __fish_helix_surround_old"
+        assert_equal "$p3_states[11]" 'P3 BUF=[plain] SEL=[pl] POS=[1] MODE=[visual] REG=[hello ] OLD=[]' "PTY: failed v md\$ restores visual mode cleanly"
+    end
+else
+    echo "  SKIP: python3 not available for Phase 3 interactive PTY tests"
+end
 
 echo
 echo "================================================="

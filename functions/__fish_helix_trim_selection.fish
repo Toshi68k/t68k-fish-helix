@@ -1,9 +1,10 @@
 function __fish_helix_trim_selection --description 'Helix: trim whitespace from active selection (_)'
+    set -g __fish_helix_count
     if not commandline --selection-start >/dev/null 2>&1
         return
     end
 
-    set -l buf (string join \n -- (commandline -b))
+    set -l buf "$(commandline -b)"
     set -l len (string length -- "$buf")
     if test $len -eq 0
         return
@@ -52,8 +53,10 @@ function __fish_helix_trim_selection --description 'Helix: trim whitespace from 
     commandline -f end-selection
     commandline -C $min_pos
     commandline -f begin-selection
-    for i in (seq $diff)
+    set -l idx 0
+    while test $idx -lt $diff
         commandline -f forward-char
+        set idx (math $idx + 1)
     end
     commandline -f repaint-mode
 end

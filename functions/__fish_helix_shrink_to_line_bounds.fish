@@ -1,9 +1,10 @@
 function __fish_helix_shrink_to_line_bounds --description 'Helix: shrink to line bounds (Alt-x)'
+    set -g __fish_helix_count
     if not commandline --selection-start >/dev/null 2>&1
         return
     end
 
-    set -l buf (commandline -b | string collect)
+    set -l buf "$(commandline -b)"
     set -l lines (string split \n -- "$buf")
     set -l num_lines (count $lines)
     if test $num_lines -eq 0
@@ -58,8 +59,10 @@ function __fish_helix_shrink_to_line_bounds --description 'Helix: shrink to line
         commandline -f end-selection
         commandline -C $new_start
         commandline -f begin-selection
-        for i in (seq $diff)
+        set -l idx 0
+        while test $idx -lt $diff
             commandline -f forward-char
+            set idx (math $idx + 1)
         end
         set fish_bind_mode visual
         commandline -f repaint-mode

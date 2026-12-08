@@ -1,4 +1,5 @@
 function __fish_helix_replace_with_register --argument-names reg --description 'Helix: replace selection or char with register content (R)'
+    set -g __fish_helix_count
     if test -z "$reg"
         set reg (__fish_helix_consume_register)
     else
@@ -15,7 +16,7 @@ function __fish_helix_replace_with_register --argument-names reg --description '
         return
     end
 
-    set -l buf (commandline -b | string collect)
+    set -l buf "$(commandline -b)"
     set -l pos (commandline -C)
     set -l len 1
 

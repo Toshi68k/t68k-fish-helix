@@ -1,4 +1,5 @@
 function __fish_helix_goto_first_nonwhitespace --description 'Helix: goto first non-whitespace character on line (gs)'
+    set -g __fish_helix_count
     commandline -f beginning-of-line
     set -l line_no (commandline -L)
     set -l buf_lines (commandline -b | string split \n)
@@ -7,8 +8,10 @@ function __fish_helix_goto_first_nonwhitespace --description 'Helix: goto first 
     set -l trimmed (string replace -r '^\s*' '' -- "$cur_line")
     set -l indent (math (string length -- "$cur_line") - (string length -- "$trimmed"))
 
-    for i in (seq $indent)
+    set -l idx 0
+    while test $idx -lt $indent
         commandline -f forward-char
+        set idx (math $idx + 1)
     end
     commandline -f repaint-mode
 end

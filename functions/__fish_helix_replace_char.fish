@@ -1,8 +1,9 @@
 function __fish_helix_prepare_replace --description 'Helix: prepare replace character (r)'
+    set -g __fish_helix_count
     set -g __fish_helix_replace_start -1
     set -g __fish_helix_replace_len 0
     if commandline --selection-start >/dev/null 2>&1
-        set -l sel (string join \n -- (commandline -s))
+        set -l sel "$(commandline -s)"
         set -l sel_start (commandline --selection-start)
         set -l sel_end (commandline --selection-end)
         set -g __fish_helix_replace_start (math "min($sel_start, $sel_end)")
@@ -16,7 +17,15 @@ function __fish_helix_prepare_replace --description 'Helix: prepare replace char
 end
 
 function __fish_helix_execute_replace --argument-names char --description 'Helix: execute character replace'
-    set -l buf (string join \n -- (commandline -b))
+    if test "$char" != \n -a (string length -- "$char") -ne 1
+        set -e __fish_helix_replace_start
+        set -e __fish_helix_replace_len
+        set fish_bind_mode default
+        commandline -f repaint-mode
+        return
+    end
+
+    set -l buf "$(commandline -b)"
     set -l len (string length -- "$buf")
     set -l r_start $__fish_helix_replace_start
     set -l r_len $__fish_helix_replace_len

@@ -120,55 +120,123 @@ function __fish_helix_find_pair --argument-names char buf cursor_pos
     return 1
 end
 
+function __fish_helix_restore_match_mode
+    set -l prev default
+    if set -q __fish_helix_prev_mode; and test "$__fish_helix_prev_mode" = visual
+        set prev visual
+    end
+    set -e __fish_helix_prev_mode
+    set -e __fish_helix_surround_old
+    set fish_bind_mode $prev
+    commandline -f repaint-mode
+end
+
+function __fish_helix_enter_match_mode --argument-names target_mode prev_mode
+    set -g __fish_helix_count
+    set -g __fish_helix_prev_mode "$prev_mode"
+    set fish_bind_mode "$target_mode"
+    commandline -f repaint-mode
+end
+
+function __fish_helix_match_dispatch --argument-names action key
+    if test "$key" = \n -o (string length -- "$key") -ne 1
+        __fish_helix_restore_match_mode
+        return
+    end
+
+    switch $action
+        case add
+            __fish_helix_surround_add "$key"
+        case delete
+            __fish_helix_surround_delete "$key"
+        case replace_old
+            __fish_helix_surround_save_old "$key"
+            set fish_bind_mode helix_surround_replace_new
+            commandline -f repaint-mode
+        case replace_new
+            __fish_helix_surround_replace "$key"
+        case textobject_i
+            __fish_helix_textobject i "$key"
+        case textobject_a
+            __fish_helix_textobject a "$key"
+        case '*'
+            __fish_helix_restore_match_mode
+    end
+end
+
 function __fish_helix_surround_add --argument-names char
+    set -g __fish_helix_count
     set -l pair (__fish_helix_get_surround_pair "$char")
     set -l open $pair[1]
     set -l close $pair[2]
 
-    if commandline --selection-start >/dev/null 2>&1
-        set -l sel (commandline -s)
-        set -l start (commandline --selection-start)
-        set -l end (commandline --selection-end)
-        set -l min_pos (math "min($start, $end)")
-        set -l len (string length -- "$sel")
-
-        commandline -f end-selection
-        commandline -C $min_pos
-        for i in (seq $len)
-            commandline -f delete-char
-        end
-        commandline -i "$open$sel$close"
-        commandline -f repaint-mode
-    else
-        # If no selection, surround word under cursor
-        commandline -f forward-word-end begin-selection backward-word
-        set -l sel (commandline -s)
-        set -l start (commandline --selection-start)
-        set -l end (commandline --selection-end)
-        set -l min_pos (math "min($start, $end)")
-        set -l len (string length -- "$sel")
-
-        commandline -f end-selection
-        commandline -C $min_pos
-        for i in (seq $len)
-            commandline -f delete-char
-        end
-        commandline -i "$open$sel$close"
-        commandline -f repaint-mode
+    set -l buf "$(commandline -b)"
+    set -l buf_len (string length -- "$buf")
+    if test $buf_len -eq 0
+        __fish_helix_restore_match_mode
+        return
     end
+
+    set -l min_pos 0
+    set -l sel_len 0
+
+    if commandline --selection-start >/dev/null 2>&1
+        set -l start (commandline --selection-start)
+        set -l end (commandline --selection-end)
+        set min_pos (math "min($start, $end)")
+        set -l max_pos (math "max($start, $end)")
+        set sel_len (math "$max_pos - $min_pos")
+        if test $sel_len -le 0
+            set sel_len 1
+        end
+    else
+        set -l cursor (commandline -C)
+        set -l bounds (__fish_helix_find_word_bounds "w" "i" "$buf" "$cursor")
+        if test (count $bounds) -lt 2
+            __fish_helix_restore_match_mode
+            return
+        end
+        set min_pos $bounds[1]
+        set sel_len (math "$bounds[2] - $bounds[1]")
+    end
+
+    if test $sel_len -le 0
+        __fish_helix_restore_match_mode
+        return
+    end
+
+    set -l sel (string sub -s (math $min_pos + 1) -l $sel_len -- "$buf")
+    set -l prefix ""
+    if test $min_pos -gt 0
+        set prefix (string sub -s 1 -l $min_pos -- "$buf" | string collect)
+    end
+    set -l suffix ""
+    if test (math $min_pos + $sel_len) -lt $buf_len
+        set suffix (string sub -s (math $min_pos + $sel_len + 1) -- "$buf" | string collect)
+    end
+
+    set -l new_buf "$prefix$open$sel$close$suffix"
+    set -e __fish_helix_prev_mode
+    commandline -f end-selection
+    commandline -r -- "$new_buf"
+    commandline -C $min_pos
     set fish_bind_mode default
+    commandline -f repaint-mode
 end
 
 function __fish_helix_surround_delete --argument-names char
-    set -l buf (commandline -b)
+    set -g __fish_helix_count
+    set -l buf "$(commandline -b)"
     set -l cursor (commandline -C)
     set -l len (string length -- "$buf")
     if test $len -eq 0
+        __fish_helix_restore_match_mode
         return
     end
 
     set -l pair (__fish_helix_find_pair "$char" "$buf" "$cursor")
     if test (count $pair) -lt 2
+        __fish_helix_restore_match_mode
         return
     end
 
@@ -177,12 +245,12 @@ function __fish_helix_surround_delete --argument-names char
 
     set -l prefix ""
     if test $open_idx -gt 0
-        set prefix (string sub -s 1 -l $open_idx -- "$buf")
+        set prefix (string sub -s 1 -l $open_idx -- "$buf" | string collect)
     end
-    set -l middle (string sub -s (math $open_idx + 2) -l (math $close_idx - $open_idx - 1) -- "$buf")
+    set -l middle (string sub -s (math $open_idx + 2) -l (math $close_idx - $open_idx - 1) -- "$buf" | string collect)
     set -l suffix ""
     if test (math $close_idx + 1) -lt $len
-        set suffix (string sub -s (math $close_idx + 2) -- "$buf")
+        set suffix (string sub -s (math $close_idx + 2) -- "$buf" | string collect)
     end
 
     set -l new_buf "$prefix$middle$suffix"
@@ -200,6 +268,7 @@ function __fish_helix_surround_delete --argument-names char
         set new_cursor 0
     end
 
+    set -e __fish_helix_prev_mode
     commandline -f end-selection
     commandline -r -- "$new_buf"
     commandline -C $new_cursor
@@ -208,15 +277,18 @@ function __fish_helix_surround_delete --argument-names char
 end
 
 function __fish_helix_surround_replace_direct --argument-names old_char new_char
-    set -l buf (commandline -b)
+    set -g __fish_helix_count
+    set -l buf "$(commandline -b)"
     set -l cursor (commandline -C)
     set -l len (string length -- "$buf")
     if test $len -eq 0
+        __fish_helix_restore_match_mode
         return
     end
 
     set -l pair (__fish_helix_find_pair "$old_char" "$buf" "$cursor")
     if test (count $pair) -lt 2
+        __fish_helix_restore_match_mode
         return
     end
 
@@ -229,15 +301,16 @@ function __fish_helix_surround_replace_direct --argument-names old_char new_char
 
     set -l prefix ""
     if test $open_idx -gt 0
-        set prefix (string sub -s 1 -l $open_idx -- "$buf")
+        set prefix (string sub -s 1 -l $open_idx -- "$buf" | string collect)
     end
-    set -l middle (string sub -s (math $open_idx + 2) -l (math $close_idx - $open_idx - 1) -- "$buf")
+    set -l middle (string sub -s (math $open_idx + 2) -l (math $close_idx - $open_idx - 1) -- "$buf" | string collect)
     set -l suffix ""
     if test (math $close_idx + 1) -lt $len
-        set suffix (string sub -s (math $close_idx + 2) -- "$buf")
+        set suffix (string sub -s (math $close_idx + 2) -- "$buf" | string collect)
     end
 
     set -l new_buf "$prefix$new_open$middle$new_close$suffix"
+    set -e __fish_helix_prev_mode
     commandline -f end-selection
     commandline -r -- "$new_buf"
     commandline -C $cursor

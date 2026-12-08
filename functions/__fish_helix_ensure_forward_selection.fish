@@ -1,4 +1,5 @@
 function __fish_helix_ensure_forward_selection --description 'Helix: ensure selection direction is forward (Alt+:)'
+    set -g __fish_helix_count
     if not commandline --selection-start >/dev/null 2>&1
         return
     end
