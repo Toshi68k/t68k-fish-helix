@@ -6,7 +6,7 @@ import re
 import sys
 
 
-ANSI_RE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
+ANSI_RE = re.compile(r"\x1b(?:\[[0-9;]*[A-Za-z]|\(B)")
 SECTION_RE = re.compile(r"^---\s*Testing\s+(.+?)\s*---\s*$")
 PASS_RE = re.compile(r"^\s*✓\s*PASS:\s*(.+)$")
 FAIL_RE = re.compile(r"^\s*✗\s*FAIL:\s*(.+)$")
