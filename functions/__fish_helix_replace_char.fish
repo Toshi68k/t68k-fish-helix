@@ -43,15 +43,15 @@ function __fish_helix_execute_replace --argument-names char --description 'Helix
         return
     end
 
-    set -l rep_str (string repeat -n $r_len -- "$char")
+    set -l rep_str (for i in (seq $r_len); printf '%s' "$char"; end | string collect -N)
 
     set -l prefix ""
     if test $r_start -gt 0
-        set prefix (string sub -s 1 -l $r_start -- "$buf" | string collect)
+        set prefix (__fish_helix_substr "$buf" 1 $r_start | string collect -N)
     end
     set -l suffix ""
     if test (math $r_start + $r_len) -lt $len
-        set suffix (string sub -s (math $r_start + $r_len + 1) -- "$buf" | string collect)
+        set suffix (__fish_helix_substr "$buf" (math $r_start + $r_len + 1) | string collect -N)
     end
 
     set -l new_buf "$prefix$rep_str$suffix"

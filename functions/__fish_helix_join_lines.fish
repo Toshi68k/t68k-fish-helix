@@ -31,11 +31,11 @@ function __fish_helix_join_lines --argument-names mode --description 'Helix: joi
 
             set -l prefix ""
             if test $min_pos -gt 0
-                set prefix (string sub -s 1 -l $min_pos -- "$full_buf" | string collect)
+                set prefix (__fish_helix_substr "$full_buf" 1 $min_pos | string collect -N)
             end
             set -l suffix ""
             if test (math $last_pos + 1) -lt $full_len
-                set suffix (string sub -s (math $last_pos + 2) -- "$full_buf" | string collect)
+                set suffix (__fish_helix_substr "$full_buf" (math $last_pos + 2) | string collect -N)
             end
 
             set -l new_buf "$prefix$joined_sel$suffix"

@@ -18,10 +18,10 @@ function __fish_helix_change --argument-names reg --description 'Helix: change s
         if test $sel_len -le 0
             set sel_len 1
         end
-        set text (string sub -s (math $min_pos + 1) -l $sel_len -- "$buf")
+        set text (__fish_helix_substr "$buf" (math $min_pos + 1) $sel_len | string collect -N)
     else
         set -l pos (commandline -C)
-        set text (string sub -s (math $pos + 1) -l 1 -- "$buf")
+        set text (__fish_helix_substr "$buf" (math $pos + 1) 1 | string collect -N)
     end
 
     __fish_helix_set_register "$reg" "$text"

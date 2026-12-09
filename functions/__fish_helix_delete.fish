@@ -18,10 +18,10 @@ function __fish_helix_delete --argument-names reg --description 'Helix: delete s
         if test $sel_len -le 0
             set sel_len 1
         end
-        set text (string sub -s (math $min_pos + 1) -l $sel_len -- "$buf")
+        set text (__fish_helix_substr "$buf" (math $min_pos + 1) $sel_len | string collect -N)
     else
         set -l pos (commandline -C)
-        set text (string sub -s (math $pos + 1) -l 1 -- "$buf")
+        set text (__fish_helix_substr "$buf" (math $pos + 1) 1 | string collect -N)
     end
 
     __fish_helix_set_register "$reg" "$text"
@@ -59,11 +59,11 @@ function __fish_helix_delete_noyank --argument-names target_mode --description '
 
         set -l prefix ""
         if test $min_pos -gt 0
-            set prefix (string sub -s 1 -l $min_pos -- "$buf" | string collect)
+            set prefix (__fish_helix_substr "$buf" 1 $min_pos | string collect -N)
         end
         set -l suffix ""
         if test (math $min_pos + $len) -lt $buf_len
-            set suffix (string sub -s (math $min_pos + $len + 1) -- "$buf" | string collect)
+            set suffix (__fish_helix_substr "$buf" (math $min_pos + $len + 1) | string collect -N)
         end
 
         set -l new_buf "$prefix$suffix"

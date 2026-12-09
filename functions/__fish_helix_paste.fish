@@ -13,7 +13,7 @@ function __fish_helix_paste_after --argument-names reg --description 'Helix: pas
         return
     end
 
-    set -l text (__fish_helix_get_register "$reg")
+    set -l text (__fish_helix_get_register "$reg" | string collect)
 
     # If default register and text is empty, fall back to Fish kill-ring top
     if test "$reg" = '"' -a -z "$text"; and set -q fish_killring[1]
@@ -25,7 +25,7 @@ function __fish_helix_paste_after --argument-names reg --description 'Helix: pas
     end
 
     if test $count -gt 1
-        set text (string repeat -n $count -- "$text")
+        set text (for i in (seq $count); printf '%s' "$text"; end | string collect -N)
     end
 
     set -l buf "$(commandline -b)"
@@ -54,11 +54,11 @@ function __fish_helix_paste_after --argument-names reg --description 'Helix: pas
 
     set -l prefix ""
     if test $insert_pos -gt 0
-        set prefix (string sub -s 1 -l $insert_pos -- "$buf" | string collect)
+        set prefix (__fish_helix_substr "$buf" 1 $insert_pos | string collect -N)
     end
     set -l suffix ""
     if test $insert_pos -lt $buf_len
-        set suffix (string sub -s (math $insert_pos + 1) -- "$buf" | string collect)
+        set suffix (__fish_helix_substr "$buf" (math $insert_pos + 1) | string collect -N)
     end
 
     set -l new_buf "$prefix$text$suffix"
@@ -81,7 +81,7 @@ function __fish_helix_paste_before --argument-names reg --description 'Helix: pa
         return
     end
 
-    set -l text (__fish_helix_get_register "$reg")
+    set -l text (__fish_helix_get_register "$reg" | string collect)
 
     # If default register and text is empty, fall back to Fish kill-ring top
     if test "$reg" = '"' -a -z "$text"; and set -q fish_killring[1]
@@ -93,7 +93,7 @@ function __fish_helix_paste_before --argument-names reg --description 'Helix: pa
     end
 
     if test $count -gt 1
-        set text (string repeat -n $count -- "$text")
+        set text (for i in (seq $count); printf '%s' "$text"; end | string collect -N)
     end
 
     set -l buf "$(commandline -b)"
@@ -110,11 +110,11 @@ function __fish_helix_paste_before --argument-names reg --description 'Helix: pa
 
     set -l prefix ""
     if test $insert_pos -gt 0
-        set prefix (string sub -s 1 -l $insert_pos -- "$buf" | string collect)
+        set prefix (__fish_helix_substr "$buf" 1 $insert_pos | string collect -N)
     end
     set -l suffix ""
     if test $insert_pos -lt $buf_len
-        set suffix (string sub -s (math $insert_pos + 1) -- "$buf" | string collect)
+        set suffix (__fish_helix_substr "$buf" (math $insert_pos + 1) | string collect -N)
     end
 
     set -l new_buf "$prefix$text$suffix"
