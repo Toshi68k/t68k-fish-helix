@@ -1,5 +1,6 @@
 # Helix Keybindings for Fish Shell
 
+[![Test Suite](https://github.com/Toshi68k/t68k-fish-helix/actions/workflows/verify.yml/badge.svg)](https://github.com/Toshi68k/t68k-fish-helix/actions/workflows/verify.yml)
 [![Fish Shell](https://img.shields.io/badge/Fish%20Shell-4.0+-4B6584.svg?logo=fishshell&logoColor=white)](https://fishshell.com)
 [![Modal](https://img.shields.io/badge/Modal-Helix-03C7D3.svg)](https://helix-editor.com)
 [![Prompt Integration](https://img.shields.io/badge/Prompt-Tide%20%7C%20Starship%20%7C%20Native-00D2D3.svg)](#-visual-indicators--prompt-integration)

@@ -381,9 +381,17 @@ end
 assert_equal "$disabled_res" "1" "fish_helix_atuin=false correctly disables atuin"
 
 set -g fish_helix_atuin true
+set -l stubbed_atuin_search 0
+if not functions -q _atuin_search; and not type -q atuin
+    function _atuin_search; end
+    set stubbed_atuin_search 1
+end
 set -l enabled_res 0
 if __fish_helix_is_atuin_enabled
     set enabled_res 1
+end
+if test $stubbed_atuin_search -eq 1
+    functions -e _atuin_search
 end
 assert_equal "$enabled_res" "1" "fish_helix_atuin=true enables atuin when binary or function present"
 
@@ -1959,7 +1967,7 @@ assert_equal "$test_atuin_fallback" "1:insert" "__fish_helix_atuin_search fallba
 
 # 7. Real interactive Fish PTY regression tests (no commandline mocks)
 if type -q python3
-    set -l pty_out (env PLUGIN_DIR="$plugin_dir" python3 -c '
+    set -l pty_out (env PLUGIN_DIR="$plugin_dir" TERM=dumb python3 -c '
 import fcntl, os, pty, re, select, subprocess, termios, time
 
 plugin_dir = os.environ.get("PLUGIN_DIR")
@@ -2198,7 +2206,7 @@ assert_equal "$test_yank_nonmutating" "alpha beta:p" "yank into named register c
 
 # 3. Real interactive Fish PTY tests for Phase 2 (both inline and standalone autoloading)
 if type -q python3
-    set -l pty2_out (env PLUGIN_DIR="$plugin_dir" python3 -c '
+    set -l pty2_out (env PLUGIN_DIR="$plugin_dir" TERM=dumb python3 -c '
 import fcntl, os, pty, select, subprocess, termios, time
 
 plugin_dir = os.environ.get("PLUGIN_DIR")
@@ -2398,7 +2406,7 @@ end
 for m in helix_surround_add helix_surround_delete helix_surround_replace_old helix_surround_replace_new helix_textobject_inside helix_textobject_around
     set -l old_mode $fish_bind_mode
     set -g fish_bind_mode $m
-    set -l mp (fish_helix_mode_prompt | string replace -r '\e\[[0-9;]*m' '' | string trim)
+    set -l mp (fish_helix_mode_prompt | string replace -r -a '\e(\[[0-9;]*[A-Za-z]|\(B)' '' | string trim)
     assert_equal "$mp" "[MAT]" "fish_helix_mode_prompt displays [MAT] for $m"
     set -g fish_bind_mode $old_mode
 end
@@ -2420,7 +2428,7 @@ assert_equal "$test_rep_guard" "cat:default|cat:default" "__fish_helix_execute_r
 
 # 5. Real interactive Fish PTY tests for Fish 4 get-key bindings
 if type -q python3
-    set -l pty3_out (env PLUGIN_DIR="$plugin_dir" python3 -c '
+    set -l pty3_out (env PLUGIN_DIR="$plugin_dir" TERM=dumb python3 -c '
 import fcntl, os, pty, select, subprocess, termios, time
 
 plugin_dir = os.environ.get("PLUGIN_DIR")

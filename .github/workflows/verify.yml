@@ -1,0 +1,101 @@
+name: Verify
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify Plugin on (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7 (7.0.1)
+
+      - name: Install Fish 4 (Ubuntu)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          tag="$(basename "$(curl -fsSLI -o /dev/null -w '%{url_effective}' https://github.com/fish-shell/fish-shell/releases/latest)")"
+          case "$(uname -m)" in
+            x86_64|amd64) fish_arch="x86_64" ;;
+            aarch64|arm64) fish_arch="aarch64" ;;
+            *) echo "::error::Unsupported Linux architecture: $(uname -m)"; exit 1 ;;
+          esac
+          curl -fsSL "https://github.com/fish-shell/fish-shell/releases/download/${tag}/fish-${tag}-linux-${fish_arch}.tar.xz" -o /tmp/fish.tar.xz
+          sudo tar -xJf /tmp/fish.tar.xz -C /usr/local/bin
+          sudo chmod +x /usr/local/bin/fish
+          rm -f /tmp/fish.tar.xz
+          echo "/usr/local/bin" >> "$GITHUB_PATH"
+
+      - name: Install Fish 4 (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew update
+          if brew list --formula fish >/dev/null 2>&1; then
+            brew upgrade fish
+          else
+            brew install fish
+          fi
+
+      - name: Check environment versions
+        id: env
+        shell: bash
+        run: |
+          fish_path="$(command -v fish)"
+          fish_ver="$(fish --version)"
+          py_ver="$(python3 --version 2>&1 || echo 'unavailable')"
+          echo "fish_version=${fish_ver}" >> "$GITHUB_OUTPUT"
+          echo "python_version=${py_ver}" >> "$GITHUB_OUTPUT"
+          echo "Fish path: ${fish_path}"
+          echo "Fish: ${fish_ver}"
+          echo "Python: ${py_ver}"
+          read -r fish_major fish_minor < <(echo "$fish_ver" | sed -nE 's/.*version ([0-9]+)\.([0-9]+).*/\1 \2/p')
+          if [ -z "$fish_major" ] || [ -z "$fish_minor" ] || { [ "$fish_major" -lt 4 ] || { [ "$fish_major" -eq 4 ] && [ "$fish_minor" -lt 5 ]; }; }; then
+            echo "::error::Fish 4.5.0+ is required (for get-key & forward-word-end), found: ${fish_ver}"
+            exit 1
+          fi
+
+      - name: Run test suite
+        id: run_tests
+        shell: bash
+        run: |
+          set -o pipefail
+          start_ts=$(date +%s)
+          set +e
+          fish tests/test_helix_bindings.fish 2>&1 | tee "$RUNNER_TEMP/test-output.log"
+          test_exit=$?
+          set -e
+          end_ts=$(date +%s)
+          duration=$((end_ts - start_ts))
+          echo "duration=${duration}" >> "$GITHUB_OUTPUT"
+          echo "exit_code=${test_exit}" >> "$GITHUB_OUTPUT"
+          exit "$test_exit"
+
+      - name: Write GitHub Actions test summary
+        if: always()
+        shell: bash
+        env:
+          TEST_LOG: ${{ runner.temp }}/test-output.log
+          RUNNER_LABEL: ${{ matrix.os }} (${{ runner.os }}/${{ runner.arch }})
+          FISH_VERSION: ${{ steps.env.outputs.fish_version }}
+          PYTHON_VERSION: ${{ steps.env.outputs.python_version }}
+          TEST_DURATION: ${{ steps.run_tests.outputs.duration }}
+          TEST_EXIT_CODE: ${{ steps.run_tests.outputs.exit_code }}
+          TEST_OUTCOME: ${{ steps.run_tests.outcome }}
+        run: python3 .github/scripts/summarize_tests.py
