@@ -21,12 +21,12 @@ function __fish_helix_yank --argument-names reg --description 'Helix: yank selec
             set sel_len 1
         end
         if test $buf_len -gt 0 -a $min_pos -lt $buf_len
-            set text (string sub -s (math $min_pos + 1) -l $sel_len -- "$buf")
+            set text (__fish_helix_substr "$buf" (math $min_pos + 1) $sel_len | string collect -N)
         end
     else
         set -l pos (commandline -C)
         if test $buf_len -gt 0 -a $pos -lt $buf_len
-            set text (string sub -s (math $pos + 1) -l 1 -- "$buf")
+            set text (__fish_helix_substr "$buf" (math $pos + 1) 1 | string collect -N)
         end
     end
 

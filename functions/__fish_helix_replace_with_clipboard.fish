@@ -1,6 +1,6 @@
 function __fish_helix_replace_with_clipboard --description 'Helix: replace selection or char with clipboard content (<space>R)'
     set -g __fish_helix_count
-    set -l clip (fish_clipboard_paste)
+    set -l clip (fish_clipboard_paste | string collect)
     if test -z "$clip"
         return
     end
@@ -24,9 +24,9 @@ function __fish_helix_replace_with_clipboard --description 'Helix: replace selec
 
     set -l prefix ""
     if test $pos -gt 0
-        set prefix (string sub -s 1 -l $pos -- "$buf" | string collect)
+        set prefix (__fish_helix_substr "$buf" 1 $pos | string collect -N)
     end
-    set -l suffix (string sub -s (math $pos + $len + 1) -- "$buf" | string collect)
+    set -l suffix (__fish_helix_substr "$buf" (math $pos + $len + 1) | string collect -N)
 
     set -l new_buf "$prefix$clip$suffix"
     commandline -r -- "$new_buf"

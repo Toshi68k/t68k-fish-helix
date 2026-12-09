@@ -415,12 +415,13 @@ t68k-fish-helix/
 │   ├── __fish_helix_run_count.fish                    # Numeric repetition count engine
 │   ├── __fish_helix_select_line.fish                  # Line select & extend below ('x')
 │   ├── __fish_helix_shrink_to_line_bounds.fish        # Line boundary shrinking ('Alt-x')
+│   ├── __fish_helix_substr.fish                       # Newline-preserving substring slicing helper
 │   ├── __fish_helix_surround.fish                     # Modal surround & pair matching ('ms', 'md', 'mr')
 │   ├── __fish_helix_textobject.fish                   # Modal textobject selection ('mi', 'ma')
 │   ├── __fish_helix_trim_selection.fish               # Selection whitespace trimming ('_')
 │   └── __fish_helix_yank.fish                         # Selection-first yank ('y')
 └── tests/
-    └── test_helix_bindings.fish                       # 381 automated unit and interactive PTY tests
+    └── test_helix_bindings.fish                       # 395 automated unit and interactive PTY tests
 ```
 
 ---

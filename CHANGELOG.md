@@ -10,6 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Extracted `functions/__fish_helix_motions.fish` and `functions/__fish_helix_history.fish` so every Helix helper lives in a single modular file under `functions/`.
 - New `__fish_helix_case` helper (`functions/__fish_helix_case.fish`) for selection-aware `~`, `` ` ``, and ``Alt+` `` case conversions in Normal and Visual modes.
 - New `__fish_helix_match_bracket` helper (`functions/__fish_helix_match_bracket.fish`) supporting `<>` and quote pairs (`"`, `'`, `` ` ``) for `mm` and `gm` in addition to `jump-to-matching-bracket`.
+- New `__fish_helix_substr` helper (`functions/__fish_helix_substr.fish`) to slice Fish strings while preserving internal and trailing newlines.
 
 ### Changed
 
@@ -22,6 +23,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Preserved internal and boundary newlines across multiline register/clipboard operations (`p`, `P`, `R`, `<space>R`), count-repeated pastes (`2p`), character replacement (`r`), selection extraction (`y`, `d`, `c`, `ms`), and buffer slicing (`__fish_helix_substr` + `| string collect`) so newlines are never flattened into spaces or dropped at line boundaries.
 - Preserved pending repeat counts across `"` (`__fish_helix_select_register`) so `3"cp` repeats paste 3 times interactively.
 - Guarded empty and multi-character `$fish_key` inputs (arrows, `<Backspace>`, `<Delete>`, `<Enter>`) in `__fish_helix_execute_replace`, `__fish_helix_handle_register_key`, and `__fish_helix_match_dispatch`, and restored `__fish_helix_prev_mode` on cancelled or unmatched `ms`/`md`/`mr`/`mi`/`ma` commands so minor modes never stick.
 - Added underscore cursor styling in `fish_helix_cursor` for `helix_surround_*` and `helix_textobject_*` minor modes.

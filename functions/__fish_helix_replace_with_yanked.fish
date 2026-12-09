@@ -11,7 +11,7 @@ function __fish_helix_replace_with_register --argument-names reg --description '
         return
     end
 
-    set -l text (__fish_helix_get_register "$reg")
+    set -l text (__fish_helix_get_register "$reg" | string collect)
     if test -z "$text"
         return
     end
@@ -35,9 +35,9 @@ function __fish_helix_replace_with_register --argument-names reg --description '
 
     set -l prefix ""
     if test $pos -gt 0
-        set prefix (string sub -s 1 -l $pos -- "$buf" | string collect)
+        set prefix (__fish_helix_substr "$buf" 1 $pos | string collect -N)
     end
-    set -l suffix (string sub -s (math $pos + $len + 1) -- "$buf" | string collect)
+    set -l suffix (__fish_helix_substr "$buf" (math $pos + $len + 1) | string collect -N)
 
     set -l new_buf "$prefix$text$suffix"
     commandline -r -- "$new_buf"

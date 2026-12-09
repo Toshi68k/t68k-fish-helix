@@ -2553,6 +2553,217 @@ else
     echo "  SKIP: python3 not available for Phase 3 interactive PTY tests"
 end
 
+# ==============================================================================
+# --- Testing Multiline Register & Clipboard Operations ---
+# ==============================================================================
+echo
+echo "--- Testing Multiline Register & Clipboard Operations ---"
+
+# Unit tests: multiline p, P, R, <space>R, and count repetition
+set -l test_ml_paste_after (fish -i --no-config -c "
+    source $plugin_dir/functions/fish_helix_key_bindings.fish
+    __fish_helix_set_register 'm' (printf 'line1\nline2' | string collect)
+    commandline -r -- 'start'
+    commandline -C 4
+    __fish_helix_paste_after 'm'
+    string join '\\n' -- (builtin commandline -b)
+" 2>&1 | tail -n 1 | string trim)
+assert_equal "$test_ml_paste_after" 'startline1\nline2' "__fish_helix_paste_after preserves internal newlines"
+
+set -l test_ml_paste_before (fish -i --no-config -c "
+    source $plugin_dir/functions/fish_helix_key_bindings.fish
+    __fish_helix_set_register 'm' (printf 'line1\nline2' | string collect)
+    commandline -r -- 'end'
+    commandline -C 0
+    __fish_helix_paste_before 'm'
+    string join '\\n' -- (builtin commandline -b)
+" 2>&1 | tail -n 1 | string trim)
+assert_equal "$test_ml_paste_before" 'line1\nline2end' "__fish_helix_paste_before preserves internal newlines"
+
+set -l test_ml_paste_repeat (fish -i --no-config -c "
+    source $plugin_dir/functions/fish_helix_key_bindings.fish
+    __fish_helix_set_register 'm' (printf 'a\nb' | string collect)
+    commandline -r -- ''
+    commandline -C 0
+    set -g __fish_helix_count 2
+    __fish_helix_paste_after 'm'
+    string join '\\n' -- (builtin commandline -b)
+" 2>&1 | tail -n 1 | string trim)
+assert_equal "$test_ml_paste_repeat" 'a\nba\nb' "__fish_helix_paste_after preserves newlines across count repetition"
+
+set -l test_ml_replace_reg (fish -i --no-config -c "
+    source $plugin_dir/functions/fish_helix_key_bindings.fish
+    __fish_helix_set_register 'm' (printf 'top\nbottom' | string collect)
+    commandline -r -- 'hello world'
+    function commandline
+        if contains -- --selection-start \$argv
+            echo 6
+            return 0
+        else if contains -- --selection-end \$argv
+            echo 11
+            return 0
+        end
+        builtin commandline \$argv
+    end
+    __fish_helix_replace_with_register 'm'
+    string join '\\n' -- (builtin commandline -b)
+" 2>&1 | tail -n 1 | string trim)
+assert_equal "$test_ml_replace_reg" 'hello top\nbottom' "__fish_helix_replace_with_register preserves internal newlines"
+
+set -l test_ml_replace_clip (fish -i --no-config -c "
+    source $plugin_dir/functions/fish_helix_key_bindings.fish
+    function fish_clipboard_paste
+        printf 'clip1\nclip2'
+    end
+    commandline -r -- 'hello world'
+    function commandline
+        if contains -- --selection-start \$argv
+            echo 6
+            return 0
+        else if contains -- --selection-end \$argv
+            echo 11
+            return 0
+        end
+        builtin commandline \$argv
+    end
+    __fish_helix_replace_with_clipboard
+    string join '\\n' -- (builtin commandline -b)
+" 2>&1 | tail -n 1 | string trim)
+assert_equal "$test_ml_replace_clip" 'hello clip1\nclip2' "__fish_helix_replace_with_clipboard preserves internal newlines"
+
+set -l test_ml_yank (fish -i --no-config -c "
+    source $plugin_dir/functions/fish_helix_key_bindings.fish
+    commandline -r -- (printf 'alpha\nbeta')
+    function commandline
+        if contains -- --selection-start \$argv
+            echo 0
+            return 0
+        else if contains -- --selection-end \$argv
+            echo 10
+            return 0
+        end
+        builtin commandline \$argv
+    end
+    __fish_helix_yank 'm'
+    string join '\\n' -- (string split \n -- "\$__fish_helix_reg_m")
+" 2>&1 | tail -n 1 | string trim)
+assert_equal "$test_ml_yank" 'alpha\nbeta' "__fish_helix_yank preserves internal newlines in register"
+
+if type -q python3
+    set -l pty_ml_out (env PLUGIN_DIR="$plugin_dir" TERM=dumb python3 -c '
+import fcntl, os, pty, select, subprocess, termios, time
+
+plugin_dir = os.environ.get("PLUGIN_DIR")
+
+state_hook = r"""
+function fish_prompt; echo -n "P> "; end
+function fish_greeting; end
+function fish_clipboard_paste; printf "clip1\nclip2"; end
+for m in insert default visual
+    bind -M $m ctrl-g '\''printf "\\nML BUF=[%s] POS=[%s] MODE=[%s]\\n" "$(string join "\\\\n" -- (commandline -b))" "$(commandline -C)" "$fish_bind_mode"'\''
+end
+"""
+
+init_cmd = f"""
+set -p fish_function_path {plugin_dir}/functions
+fish_helix_key_bindings
+{state_hook}
+"""
+
+master, slave = pty.openpty()
+def setup_pty():
+    os.setsid()
+    fcntl.ioctl(slave, termios.TIOCSCTTY, 0)
+
+proc = subprocess.Popen(
+    ["fish", "--no-config", "-i", "--init-command", init_cmd],
+    stdin=slave, stdout=slave, stderr=slave,
+    preexec_fn=setup_pty, close_fds=True,
+)
+os.close(slave)
+
+buf = b""
+def drain(timeout=0.12):
+    global buf
+    end = time.time() + timeout
+    while time.time() < end:
+        r, _, _ = select.select([master], [], [], 0.02)
+        if r:
+            try:
+                chunk = os.read(master, 4096)
+                if not chunk:
+                    break
+                buf += chunk
+            except OSError:
+                break
+
+def wait_for(needle, timeout=4.0):
+    end = time.time() + timeout
+    while time.time() < end:
+        drain(0.04)
+        if needle in buf:
+            return True
+    return False
+
+def send(data, pause=0.05):
+    os.write(master, data)
+    time.sleep(pause)
+    drain(0.04)
+
+if not wait_for(b"P> "):
+    os.close(master)
+    proc.kill()
+    proc.wait()
+    raise SystemExit("PTY ML prompt timeout")
+buf = b""
+
+steps = [
+    # 1: % y p on line1\nline2 preserves newline
+    (b"line1\x1b\rline2", 0.05), (b"\x1b", 0.08), (b"%yp", 0.08), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 2: % y gg P on line1\nline2 preserves newline
+    (b"i", 0.04), (b"line1\x1b\rline2", 0.05), (b"\x1b", 0.08), (b"%yggP", 0.08), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 3: % R replaces selection with multiline register from step 2
+    (b"i", 0.04), (b"target", 0.05), (b"\x1b", 0.08), (b"%R", 0.08), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 4: % <space>R replaces selection with multiline clipboard
+    (b"i", 0.04), (b"target", 0.05), (b"\x1b", 0.08), (b"% R", 0.08), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 5: P at start of line 2 preserves preceding newline
+    (b"i", 0.04), (b"line1\x1b\rline2", 0.05), (b"\x1b", 0.08), (b"ggyjP", 0.08), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 6: % d p preserves newline across delete -> paste
+    (b"i", 0.04), (b"row1\x1b\rrow2", 0.05), (b"\x1b", 0.08), (b"%dp", 0.08), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 7: % ms" wraps multiline buffer cleanly
+    (b"i", 0.04), (b"aa\x1b\rbb", 0.05), (b"\x1b", 0.08), (b"%ms\"", 0.08), (b"\x07", 0.08), (b"\x03", 0.06),
+]
+
+for data, pause in steps:
+    send(data, pause)
+
+send(b"exit\n", 0.15)
+drain(0.2)
+os.close(master)
+try:
+    proc.wait(timeout=2)
+except subprocess.TimeoutExpired:
+    proc.kill()
+    proc.wait()
+
+print(buf.decode("utf-8", errors="replace").replace("\r\n", "\n"))
+' 2>&1 | string collect)
+
+    set -l ml_states (string match -r -a 'ML BUF=\[[^\]]*\] POS=\[[^\]]*\] MODE=\[[^\]]*\]' -- "$pty_ml_out")
+    assert_equal (count $ml_states) "7" "PTY Multiline: Captured all 7 multiline checkpoints"
+    if test (count $ml_states) -ge 7
+        assert_equal "$ml_states[1]" 'ML BUF=[line1\nline2line1\nline2] POS=[21] MODE=[default]' "PTY: % y p preserves multiline newline"
+        assert_equal "$ml_states[2]" 'ML BUF=[line1\nline2line1\nline2] POS=[10] MODE=[default]' "PTY: % y gg P preserves multiline newline"
+        assert_equal "$ml_states[3]" 'ML BUF=[line1\nline2] POS=[10] MODE=[default]' "PTY: % R preserves multiline register newline"
+        assert_equal "$ml_states[4]" 'ML BUF=[clip1\nclip2] POS=[10] MODE=[default]' "PTY: % <space>R preserves multiline clipboard newline"
+        assert_equal "$ml_states[5]" 'ML BUF=[line1\nlline2] POS=[6] MODE=[default]' "PTY: P at start of line 2 preserves preceding newline"
+        assert_equal "$ml_states[6]" 'ML BUF=[row1\nrow2] POS=[8] MODE=[default]' "PTY: % d p preserves multiline newline"
+        assert_equal "$ml_states[7]" 'ML BUF=["aa\nbb"] POS=[0] MODE=[default]' "PTY: % ms\" preserves multiline newline"
+    end
+else
+    echo "  SKIP: python3 not available for multiline interactive PTY tests"
+end
+
 echo
 echo "================================================="
 echo "Results: $passed Passed, $failed Failed"

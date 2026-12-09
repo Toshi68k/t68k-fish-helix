@@ -205,14 +205,14 @@ function __fish_helix_surround_add --argument-names char
         return
     end
 
-    set -l sel (string sub -s (math $min_pos + 1) -l $sel_len -- "$buf")
+    set -l sel (__fish_helix_substr "$buf" (math $min_pos + 1) $sel_len | string collect -N)
     set -l prefix ""
     if test $min_pos -gt 0
-        set prefix (string sub -s 1 -l $min_pos -- "$buf" | string collect)
+        set prefix (__fish_helix_substr "$buf" 1 $min_pos | string collect -N)
     end
     set -l suffix ""
     if test (math $min_pos + $sel_len) -lt $buf_len
-        set suffix (string sub -s (math $min_pos + $sel_len + 1) -- "$buf" | string collect)
+        set suffix (__fish_helix_substr "$buf" (math $min_pos + $sel_len + 1) | string collect -N)
     end
 
     set -l new_buf "$prefix$open$sel$close$suffix"
@@ -245,12 +245,12 @@ function __fish_helix_surround_delete --argument-names char
 
     set -l prefix ""
     if test $open_idx -gt 0
-        set prefix (string sub -s 1 -l $open_idx -- "$buf" | string collect)
+        set prefix (__fish_helix_substr "$buf" 1 $open_idx | string collect -N)
     end
-    set -l middle (string sub -s (math $open_idx + 2) -l (math $close_idx - $open_idx - 1) -- "$buf" | string collect)
+    set -l middle (__fish_helix_substr "$buf" (math $open_idx + 2) (math $close_idx - $open_idx - 1) | string collect -N)
     set -l suffix ""
     if test (math $close_idx + 1) -lt $len
-        set suffix (string sub -s (math $close_idx + 2) -- "$buf" | string collect)
+        set suffix (__fish_helix_substr "$buf" (math $close_idx + 2) | string collect -N)
     end
 
     set -l new_buf "$prefix$middle$suffix"
@@ -301,12 +301,12 @@ function __fish_helix_surround_replace_direct --argument-names old_char new_char
 
     set -l prefix ""
     if test $open_idx -gt 0
-        set prefix (string sub -s 1 -l $open_idx -- "$buf" | string collect)
+        set prefix (__fish_helix_substr "$buf" 1 $open_idx | string collect -N)
     end
-    set -l middle (string sub -s (math $open_idx + 2) -l (math $close_idx - $open_idx - 1) -- "$buf" | string collect)
+    set -l middle (__fish_helix_substr "$buf" (math $open_idx + 2) (math $close_idx - $open_idx - 1) | string collect -N)
     set -l suffix ""
     if test (math $close_idx + 1) -lt $len
-        set suffix (string sub -s (math $close_idx + 2) -- "$buf" | string collect)
+        set suffix (__fish_helix_substr "$buf" (math $close_idx + 2) | string collect -N)
     end
 
     set -l new_buf "$prefix$new_open$middle$new_close$suffix"
