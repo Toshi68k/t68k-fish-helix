@@ -29,10 +29,19 @@ jobs:
 
       - name: Install Fish 4 (Ubuntu)
         if: runner.os == 'Linux'
+        shell: bash
         run: |
-          sudo apt-add-repository -y ppa:fish-shell/release-4
-          sudo apt-get update
-          sudo apt-get install -y fish
+          tag="$(basename "$(curl -fsSLI -o /dev/null -w '%{url_effective}' https://github.com/fish-shell/fish-shell/releases/latest)")"
+          case "$(uname -m)" in
+            x86_64|amd64) fish_arch="x86_64" ;;
+            aarch64|arm64) fish_arch="aarch64" ;;
+            *) echo "::error::Unsupported Linux architecture: $(uname -m)"; exit 1 ;;
+          esac
+          curl -fsSL "https://github.com/fish-shell/fish-shell/releases/download/${tag}/fish-${tag}-linux-${fish_arch}.tar.xz" -o /tmp/fish.tar.xz
+          sudo tar -xJf /tmp/fish.tar.xz -C /usr/local/bin
+          sudo chmod +x /usr/local/bin/fish
+          rm -f /tmp/fish.tar.xz
+          echo "/usr/local/bin" >> "$GITHUB_PATH"
 
       - name: Install Fish 4 (macOS)
         if: runner.os == 'macOS'
@@ -48,15 +57,17 @@ jobs:
         id: env
         shell: bash
         run: |
+          fish_path="$(command -v fish)"
           fish_ver="$(fish --version)"
           py_ver="$(python3 --version 2>&1 || echo 'unavailable')"
           echo "fish_version=${fish_ver}" >> "$GITHUB_OUTPUT"
           echo "python_version=${py_ver}" >> "$GITHUB_OUTPUT"
+          echo "Fish path: ${fish_path}"
           echo "Fish: ${fish_ver}"
           echo "Python: ${py_ver}"
-          fish_major="$(echo "$fish_ver" | sed -nE 's/.*version ([0-9]+)\..*/\1/p')"
-          if [ -z "$fish_major" ] || [ "$fish_major" -lt 4 ]; then
-            echo "::error::Fish 4.0+ is required, found: ${fish_ver}"
+          read -r fish_major fish_minor < <(echo "$fish_ver" | sed -nE 's/.*version ([0-9]+)\.([0-9]+).*/\1 \2/p')
+          if [ -z "$fish_major" ] || [ -z "$fish_minor" ] || { [ "$fish_major" -lt 4 ] || { [ "$fish_major" -eq 4 ] && [ "$fish_minor" -lt 5 ]; }; }; then
+            echo "::error::Fish 4.5.0+ is required (for get-key & forward-word-end), found: ${fish_ver}"
             exit 1
           fi
 
