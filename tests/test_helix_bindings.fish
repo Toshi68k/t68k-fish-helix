@@ -3052,6 +3052,152 @@ else
     echo "  SKIP: python3 not available for Goto & Arrow/Home/End interactive PTY tests"
 end
 
+# ==============================================================================
+# --- Testing Empty-Buffer d / c Register Preservation ---
+# ==============================================================================
+echo
+echo "--- Testing Empty-Buffer d / c Register Preservation ---"
+
+set -l test_empty_del_regs (fish -i --no-config -c "
+    source $plugin_dir/functions/fish_helix_key_bindings.fish
+    set -g clip_calls 0
+    function fish_clipboard_copy
+        set -g clip_calls (math \$clip_calls + 1)
+    end
+    __fish_helix_set_register 'a' 'saved_named'
+    __fish_helix_set_register '\"' 'saved_default'
+    commandline -r ''
+    commandline -C 0
+    __fish_helix_delete
+    __fish_helix_delete 'a'
+    __fish_helix_delete '+'
+    printf '%s:%s:%s:%s\n' \"\$(__fish_helix_get_register '\"')\" \"\$(__fish_helix_get_register 'a')\" \"\$clip_calls\" \"\$fish_bind_mode\"
+" 2>&1 | tail -n 1 | string trim)
+assert_equal "$test_empty_del_regs" "saved_default:saved_named:0:default" "__fish_helix_delete on empty buffer preserves default, named, and clipboard registers"
+
+set -l test_empty_chg_regs (fish -i --no-config -c "
+    source $plugin_dir/functions/fish_helix_key_bindings.fish
+    set -g clip_calls 0
+    function fish_clipboard_copy
+        set -g clip_calls (math \$clip_calls + 1)
+    end
+    __fish_helix_set_register 'a' 'saved_named'
+    __fish_helix_set_register '\"' 'saved_default'
+    commandline -r ''
+    commandline -C 0
+    __fish_helix_change
+    set -l mode1 \$fish_bind_mode
+    set fish_bind_mode default
+    __fish_helix_change 'a'
+    set -l mode2 \$fish_bind_mode
+    set fish_bind_mode default
+    __fish_helix_change '+'
+    printf '%s:%s:%s:%s:%s:%s\n' \"\$(__fish_helix_get_register '\"')\" \"\$(__fish_helix_get_register 'a')\" \"\$clip_calls\" \"\$mode1\" \"\$mode2\" \"\$fish_bind_mode\"
+" 2>&1 | tail -n 1 | string trim)
+assert_equal "$test_empty_chg_regs" "saved_default:saved_named:0:insert:insert:insert" "__fish_helix_change on empty buffer preserves registers and enters insert mode"
+
+if type -q python3
+    set -l pty_empty_dc_out (env PLUGIN_DIR="$plugin_dir" TERM=dumb python3 -c '
+import fcntl, os, pty, select, subprocess, termios, time
+
+plugin_dir = os.environ.get("PLUGIN_DIR")
+
+state_hook = r"""
+function fish_prompt; echo -n "P> "; end
+function fish_greeting; end
+for m in insert default visual
+    bind -M $m ctrl-g '\''printf "\\nEDC BUF=[%s] POS=[%s] MODE=[%s] DEF=[%s] REGA=[%s]\\n" "$(string join "\\\\n" -- (commandline -b))" "$(commandline -C)" "$fish_bind_mode" "$__fish_helix_reg_default" "$__fish_helix_reg_a"'\''
+end
+"""
+
+init_cmd = f"""
+set -p fish_function_path {plugin_dir}/functions
+fish_helix_key_bindings
+{state_hook}
+"""
+
+master, slave = pty.openpty()
+def setup_pty():
+    os.setsid()
+    fcntl.ioctl(slave, termios.TIOCSCTTY, 0)
+
+proc = subprocess.Popen(
+    ["fish", "--no-config", "-i", "--init-command", init_cmd],
+    stdin=slave, stdout=slave, stderr=slave,
+    preexec_fn=setup_pty, close_fds=True,
+)
+os.close(slave)
+
+buf = b""
+def drain(timeout=0.12):
+    global buf
+    end = time.time() + timeout
+    while time.time() < end:
+        r, _, _ = select.select([master], [], [], 0.02)
+        if r:
+            try:
+                chunk = os.read(master, 4096)
+                if not chunk:
+                    break
+                buf += chunk
+            except OSError:
+                break
+
+def wait_for(needle, timeout=4.0):
+    end = time.time() + timeout
+    while time.time() < end:
+        drain(0.04)
+        if needle in buf:
+            return True
+    return False
+
+def send(data, pause=0.05):
+    os.write(master, data)
+    time.sleep(pause)
+    drain(0.04)
+
+if not wait_for(b"P> "):
+    os.close(master)
+    proc.kill()
+    proc.wait()
+    raise SystemExit("PTY EDC prompt timeout")
+buf = b""
+
+steps = [
+    # 1: Yank "saved" into default register, clear line, press d on empty buffer, then p
+    (b"saved", 0.05), (b"\x1b", 0.08), (b"%y", 0.06), (b"\x03", 0.06), (b"d", 0.06), (b"p", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 2: Yank "named" into "a, clear line, press "ad on empty buffer, then "ap
+    (b"i", 0.04), (b"named", 0.05), (b"\x1b", 0.08), (b"%\"ay", 0.06), (b"\x03", 0.06), (b"\"ad", 0.06), (b"\"ap", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 3: Press c on empty buffer -> enters insert mode while preserving default and named registers
+    (b"c", 0.06), (b"\x07", 0.08), (b"\x1b", 0.08), (b"\x03", 0.06),
+]
+
+for data, pause in steps:
+    send(data, pause)
+
+send(b"exit\n", 0.15)
+drain(0.2)
+os.close(master)
+try:
+    proc.wait(timeout=2)
+except subprocess.TimeoutExpired:
+    proc.kill()
+    proc.wait()
+
+print(buf.decode("utf-8", errors="replace").replace("\r\n", "\n"))
+' 2>&1 | string collect)
+
+    set -l edc_states (string match -r -a 'EDC BUF=\[[^\]]*\] POS=\[[^\]]*\] MODE=\[[^\]]*\] DEF=\[[^\]]*\] REGA=\[[^\]]*\]' -- "$pty_empty_dc_out")
+    assert_equal (count $edc_states) "3" "PTY Empty d/c: Captured all 3 checkpoints"
+    if test (count $edc_states) -ge 3
+        assert_equal "$edc_states[1]" 'EDC BUF=[saved] POS=[4] MODE=[default] DEF=[saved] REGA=[]' "PTY: d on empty buffer preserves default register for subsequent p"
+        assert_equal "$edc_states[2]" 'EDC BUF=[named] POS=[4] MODE=[default] DEF=[named] REGA=[named]' "PTY: \"ad on empty buffer preserves named and default registers for \"ap"
+        assert_equal "$edc_states[3]" 'EDC BUF=[] POS=[0] MODE=[insert] DEF=[named] REGA=[named]' "PTY: c on empty buffer enters insert mode without clobbering registers"
+    end
+else
+    echo "  SKIP: python3 not available for empty-buffer d/c interactive PTY tests"
+end
+
 
 echo
 echo "================================================="

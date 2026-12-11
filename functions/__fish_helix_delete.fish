@@ -8,6 +8,7 @@ function __fish_helix_delete --argument-names reg --description 'Helix: delete s
     end
 
     set -l buf "$(commandline -b)"
+    set -l buf_len (string length -- "$buf")
     set -l text ""
     if commandline --selection-start >/dev/null 2>&1
         set -l sel_start (commandline --selection-start)
@@ -18,13 +19,19 @@ function __fish_helix_delete --argument-names reg --description 'Helix: delete s
         if test $sel_len -le 0
             set sel_len 1
         end
-        set text (__fish_helix_substr "$buf" (math $min_pos + 1) $sel_len | string collect -N)
+        if test $buf_len -gt 0 -a $min_pos -lt $buf_len
+            set text (__fish_helix_substr "$buf" (math $min_pos + 1) $sel_len | string collect -N)
+        end
     else
         set -l pos (commandline -C)
-        set text (__fish_helix_substr "$buf" (math $pos + 1) 1 | string collect -N)
+        if test $buf_len -gt 0 -a $pos -lt $buf_len
+            set text (__fish_helix_substr "$buf" (math $pos + 1) 1 | string collect -N)
+        end
     end
 
-    __fish_helix_set_register "$reg" "$text"
+    if test -n "$text"
+        __fish_helix_set_register "$reg" "$text"
+    end
 
     if test "$reg" = '_' -o "$reg" = '+' -o "$reg" = '*' -o (string match -qr '^[a-zA-Z0-9]' -- "$reg")
         __fish_helix_delete_noyank default
