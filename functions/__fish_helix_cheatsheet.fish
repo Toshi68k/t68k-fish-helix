@@ -24,7 +24,7 @@ $c_sec MODES$c_reset
   $c_key I$c_desc            Insert at first non-whitespace character on line$c_reset
   $c_key A$c_desc            Insert at end of line$c_reset
   $c_key c$c_desc            Change selection (delete selection and enter insert mode)$c_reset
-  $c_key v, Esc$c_desc       Toggle between Normal and Visual (Select) mode$c_reset
+  $c_key v, Esc$c_desc       Toggle Normal/Select mode (keeps selection; ; collapses)$c_reset
   $c_key r<char>$c_desc      Replace character under cursor or entire selection$c_reset
 
 $c_sec MOTIONS / SELECTIONS$c_reset

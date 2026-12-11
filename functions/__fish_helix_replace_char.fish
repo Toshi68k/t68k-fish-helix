@@ -1,5 +1,10 @@
 function __fish_helix_prepare_replace --description 'Helix: prepare replace character (r)'
     set -g __fish_helix_count
+    if test "$fish_bind_mode" = visual
+        set -g __fish_helix_prev_mode visual
+    else
+        set -g __fish_helix_prev_mode default
+    end
     set -g __fish_helix_replace_start -1
     set -g __fish_helix_replace_len 0
     if commandline --selection-start >/dev/null 2>&1
@@ -16,12 +21,21 @@ function __fish_helix_prepare_replace --description 'Helix: prepare replace char
     commandline -f repaint-mode
 end
 
+function __fish_helix_cancel_replace --description 'Helix: cancel character replace and restore previous mode'
+    set -l prev default
+    if set -q __fish_helix_prev_mode; and test "$__fish_helix_prev_mode" = visual
+        set prev visual
+    end
+    set -e __fish_helix_prev_mode
+    set -e __fish_helix_replace_start
+    set -e __fish_helix_replace_len
+    set fish_bind_mode $prev
+    commandline -f repaint-mode
+end
+
 function __fish_helix_execute_replace --argument-names char --description 'Helix: execute character replace'
     if test "$char" != \n -a (string length -- "$char") -ne 1
-        set -e __fish_helix_replace_start
-        set -e __fish_helix_replace_len
-        set fish_bind_mode default
-        commandline -f repaint-mode
+        __fish_helix_cancel_replace
         return
     end
 
@@ -29,6 +43,7 @@ function __fish_helix_execute_replace --argument-names char --description 'Helix
     set -l len (string length -- "$buf")
     set -l r_start $__fish_helix_replace_start
     set -l r_len $__fish_helix_replace_len
+    set -e __fish_helix_prev_mode
     set -e __fish_helix_replace_start
     set -e __fish_helix_replace_len
 

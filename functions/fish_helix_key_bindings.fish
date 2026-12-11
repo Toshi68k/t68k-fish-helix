@@ -98,9 +98,9 @@ function fish_helix_key_bindings --description 'Helix-like modal key bindings fo
     bind --preset -M default ctrl-c 'set -g __fish_helix_count; set -e __fish_helix_prev_mode; set -e __fish_helix_register; set -e __fish_helix_surround_old; commandline -f end-selection clear-commandline repaint-mode'
     bind --preset -M default :,q exit
 
-    # Reset repeat count & register on escape in default mode
-    bind --preset -M default escape 'set -g __fish_helix_count; set -e __fish_helix_prev_mode; set -e __fish_helix_register; set -e __fish_helix_surround_old; commandline -f end-selection repaint-mode'
-    bind --preset -M default ctrl-\[ 'set -g __fish_helix_count; set -e __fish_helix_prev_mode; set -e __fish_helix_register; set -e __fish_helix_surround_old; commandline -f end-selection repaint-mode'
+    # Reset repeat count & register on escape in default mode (keep selection, matching Helix normal_mode)
+    bind --preset -M default escape 'set -g __fish_helix_count; set -e __fish_helix_prev_mode; set -e __fish_helix_register; set -e __fish_helix_surround_old; commandline -f repaint-mode'
+    bind --preset -M default ctrl-\[ 'set -g __fish_helix_count; set -e __fish_helix_prev_mode; set -e __fish_helix_register; set -e __fish_helix_surround_old; commandline -f repaint-mode'
 
     # Digit counts for repeat motions (1-9, and 0 when count already started)
     for i in (seq 1 9)
@@ -109,12 +109,12 @@ function fish_helix_key_bindings --description 'Helix-like modal key bindings fo
     bind --preset -M default 0 "if test -n \"\$__fish_helix_count\"; __fish_helix_arg_digit 0; end"
 
     # --- Normal Mode: Insert Transitions ---
-    bind --preset -M default -m insert i 'set fish_bind_mode insert; commandline -f repaint-mode'
-    bind --preset -M default -m insert a 'set -g fish_cursor_end_mode exclusive; set fish_bind_mode insert' forward-char repaint-mode
-    bind --preset -M default -m insert I 'set fish_bind_mode insert' beginning-of-line repaint-mode
-    bind --preset -M default -m insert A 'set -g fish_cursor_end_mode exclusive; set fish_bind_mode insert' end-of-line repaint-mode
-    bind --preset -M default -m insert o 'set -g fish_cursor_end_mode exclusive; set fish_bind_mode insert' insert-line-under repaint-mode
-    bind --preset -M default -m insert O 'set -g fish_cursor_end_mode exclusive; set fish_bind_mode insert' insert-line-over repaint-mode
+    bind --preset -M default -m insert i __fish_helix_insert_before
+    bind --preset -M default -m insert a __fish_helix_insert_after
+    bind --preset -M default -m insert I 'set -g __fish_helix_count; set fish_bind_mode insert' end-selection beginning-of-line repaint-mode
+    bind --preset -M default -m insert A 'set -g fish_cursor_end_mode exclusive; set -g __fish_helix_count; set fish_bind_mode insert' end-selection end-of-line repaint-mode
+    bind --preset -M default -m insert o 'set -g fish_cursor_end_mode exclusive; set -g __fish_helix_count; set fish_bind_mode insert' end-selection insert-line-under repaint-mode
+    bind --preset -M default -m insert O 'set -g fish_cursor_end_mode exclusive; set -g __fish_helix_count; set fish_bind_mode insert' end-selection insert-line-over repaint-mode
 
     # --- Normal Mode: Select / Extend Mode Transition ---
     bind --preset -M default v 'set -g __fish_helix_count; if not commandline --selection-start >/dev/null 2>&1; commandline -f begin-selection; end; set fish_bind_mode visual; commandline -f repaint-mode'
@@ -253,12 +253,12 @@ function fish_helix_key_bindings --description 'Helix-like modal key bindings fo
 
     for rmode in replace_one helix_replace_one
         bind --preset -M $rmode '' get-key '__fish_helix_execute_replace "$fish_key"; set -eg fish_key'
-        bind --preset -M $rmode -m default enter "__fish_helix_execute_replace '\n'"
-        bind --preset -M $rmode -m default ctrl-j "__fish_helix_execute_replace '\n'"
-        bind --preset -M $rmode -m default ctrl-m "__fish_helix_execute_replace '\n'"
-        bind --preset -M $rmode -m default escape 'set -e __fish_helix_replace_start; set -e __fish_helix_replace_len; set fish_bind_mode default; commandline -f repaint-mode'
-        bind --preset -M $rmode -m default ctrl-\[ 'set -e __fish_helix_replace_start; set -e __fish_helix_replace_len; set fish_bind_mode default; commandline -f repaint-mode'
-        bind --preset -M $rmode -m default ctrl-c 'set -e __fish_helix_replace_start; set -e __fish_helix_replace_len; set fish_bind_mode default; commandline -f repaint-mode'
+        bind --preset -M $rmode enter "__fish_helix_execute_replace '\n'"
+        bind --preset -M $rmode ctrl-j "__fish_helix_execute_replace '\n'"
+        bind --preset -M $rmode ctrl-m "__fish_helix_execute_replace '\n'"
+        bind --preset -M $rmode escape __fish_helix_cancel_replace
+        bind --preset -M $rmode ctrl-\[ __fish_helix_cancel_replace
+        bind --preset -M $rmode ctrl-c __fish_helix_cancel_replace
     end
 
     # --- Register Selection Modes (") ---
@@ -362,11 +362,13 @@ function fish_helix_key_bindings --description 'Helix-like modal key bindings fo
     bind --preset -M visual \e. 'set -g __fish_helix_count' repeat-jump repaint-mode
     bind --preset -M visual \e, 'set -g __fish_helix_count' repeat-jump-reverse repaint-mode
 
-    bind --preset -M visual g,h 'set -g __fish_helix_count' beginning-of-line
-    bind --preset -M visual g,l 'set -g __fish_helix_count' end-of-line
+    bind --preset -M visual g,h 'set -g __fish_helix_count' beginning-of-line repaint-mode
+    bind --preset -M visual g,l 'set -g __fish_helix_count' end-of-line repaint-mode
     bind --preset -M visual g,s __fish_helix_goto_first_nonwhitespace
-    bind --preset -M visual g,g 'set -g __fish_helix_count' beginning-of-buffer
-    bind --preset -M visual g,e 'set -g __fish_helix_count' end-of-buffer
+    bind --preset -M visual g,g 'set -g __fish_helix_count' beginning-of-buffer repaint-mode
+    bind --preset -M visual g,e 'set -g __fish_helix_count' end-of-buffer repaint-mode
+    bind --preset -M visual g,t 'set -g __fish_helix_count' beginning-of-buffer repaint-mode
+    bind --preset -M visual g,b 'set -g __fish_helix_count' end-of-buffer repaint-mode
     bind --preset -M visual g,m __fish_helix_match_bracket
 
     # Selection manipulation in visual mode
@@ -382,20 +384,22 @@ function fish_helix_key_bindings --description 'Helix-like modal key bindings fo
     bind --preset -M visual J '__fish_helix_join_lines with_space'
     bind --preset -M visual \eJ '__fish_helix_join_lines no_space'
     bind --preset -M visual r __fish_helix_prepare_replace
-    bind --preset -M visual v 'set -g __fish_helix_count; set -e __fish_helix_prev_mode; set -e __fish_helix_register; set -e __fish_helix_surround_old; commandline -f end-selection repaint-mode; set fish_bind_mode default'
-    bind --preset -M visual escape 'set -g __fish_helix_count; set -e __fish_helix_prev_mode; set -e __fish_helix_register; set -e __fish_helix_surround_old; commandline -f end-selection repaint-mode; set fish_bind_mode default'
-    bind --preset -M visual ctrl-\[ 'set -g __fish_helix_count; set -e __fish_helix_prev_mode; set -e __fish_helix_register; set -e __fish_helix_surround_old; commandline -f end-selection repaint-mode; set fish_bind_mode default'
+    bind --preset -M visual v 'set -g __fish_helix_count; set -e __fish_helix_prev_mode; set -e __fish_helix_register; set -e __fish_helix_surround_old; set fish_bind_mode default; commandline -f repaint-mode'
+    bind --preset -M visual escape 'set -g __fish_helix_count; set -e __fish_helix_prev_mode; set -e __fish_helix_register; set -e __fish_helix_surround_old; set fish_bind_mode default; commandline -f repaint-mode'
+    bind --preset -M visual ctrl-\[ 'set -g __fish_helix_count; set -e __fish_helix_prev_mode; set -e __fish_helix_register; set -e __fish_helix_surround_old; set fish_bind_mode default; commandline -f repaint-mode'
     bind --preset -M visual -m default ctrl-c 'set -g __fish_helix_count; set -e __fish_helix_prev_mode; set -e __fish_helix_register; set -e __fish_helix_surround_old; set fish_bind_mode default; commandline -f end-selection clear-commandline repaint-mode'
     bind --preset -M visual -m insert enter end-selection execute
     bind --preset -M visual -m insert ctrl-j end-selection execute
     bind --preset -M visual -m insert ctrl-m end-selection execute
     bind --preset -M visual -m insert ctrl-enter end-selection execute
 
-    # Insert mode transitions from visual mode (Helix: i/a/I/A collapse selection and enter insert)
-    bind --preset -M visual -m insert i 'commandline -f end-selection repaint-mode; set fish_bind_mode insert'
-    bind --preset -M visual -m insert a 'set -g fish_cursor_end_mode exclusive; set fish_bind_mode insert' forward-char end-selection repaint-mode
-    bind --preset -M visual -m insert I 'commandline -f end-selection beginning-of-line repaint-mode; set fish_bind_mode insert'
-    bind --preset -M visual -m insert A 'set -g fish_cursor_end_mode exclusive; set fish_bind_mode insert' end-of-line end-selection repaint-mode
+    # Insert mode transitions from visual mode (Helix: i/a/I/A/o/O collapse selection and enter insert)
+    bind --preset -M visual -m insert i __fish_helix_insert_before
+    bind --preset -M visual -m insert a __fish_helix_insert_after
+    bind --preset -M visual -m insert I 'set -g __fish_helix_count; set fish_bind_mode insert' end-selection beginning-of-line repaint-mode
+    bind --preset -M visual -m insert A 'set -g fish_cursor_end_mode exclusive; set -g __fish_helix_count; set fish_bind_mode insert' end-selection end-of-line repaint-mode
+    bind --preset -M visual -m insert o 'set -g fish_cursor_end_mode exclusive; set -g __fish_helix_count; set fish_bind_mode insert' end-selection insert-line-under repaint-mode
+    bind --preset -M visual -m insert O 'set -g fish_cursor_end_mode exclusive; set -g __fish_helix_count; set fish_bind_mode insert' end-selection insert-line-over repaint-mode
 
     # Actions on selection
     bind --preset -M visual -m default d '__fish_helix_delete # kill-selection'
@@ -426,7 +430,7 @@ function fish_helix_key_bindings --description 'Helix-like modal key bindings fo
     bind --preset -M visual -m default n 'set -g __fish_helix_count' end-selection history-search-backward repaint-mode
     bind --preset -M visual -m default N 'set -g __fish_helix_count' end-selection history-search-forward repaint-mode
 
-    bind --preset -M visual ' ',y 'set -g __fish_helix_count; fish_clipboard_copy; commandline -f end-selection repaint-mode; set fish_bind_mode default'
+    bind --preset -M visual ' ',y 'set -g __fish_helix_count; fish_clipboard_copy; set fish_bind_mode default; commandline -f repaint-mode'
     bind --preset -M visual ' ',p "__fish_helix_paste_after '+'"
     bind --preset -M visual ' ',P "__fish_helix_paste_before '+'"
     bind --preset -M visual ' ',R __fish_helix_replace_with_clipboard
