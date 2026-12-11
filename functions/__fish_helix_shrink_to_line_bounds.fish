@@ -64,11 +64,9 @@ function __fish_helix_shrink_to_line_bounds --description 'Helix: shrink to line
             commandline -f forward-char
             set idx (math $idx + 1)
         end
-        set fish_bind_mode visual
         commandline -f repaint-mode
     else
         commandline -f end-selection
-        set fish_bind_mode default
         commandline -f repaint-mode
     end
 end

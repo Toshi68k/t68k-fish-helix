@@ -59,6 +59,5 @@ function __fish_helix_extend_to_line_bounds --description 'Helix: extend to line
     commandline -C $new_start
     commandline -f begin-selection
     commandline -C $new_end
-    set fish_bind_mode visual
     commandline -f repaint-mode
 end

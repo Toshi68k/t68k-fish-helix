@@ -86,7 +86,7 @@ In Helix Normal mode, movements **select/replace** the range. Pressing `d` delet
 
 ### 2. Select / Extend Mode (`v` or `visual`)
 
-Entered with `v`, `x`, or `%`. In this mode, movements **extend** the selection from the anchor:
+Entered with `v`. In this mode, movements **extend** the selection from the anchor:
 
 | Key                     | Action                  | Description                                                                  |
 |-------------------------|-------------------------|------------------------------------------------------------------------------|
@@ -103,9 +103,9 @@ Entered with `v`, `x`, or `%`. In this mode, movements **extend** the selection 
 | `x`                     | `extend_line_below`     | Extend selection down by one full line (or `N` lines with count prefix `Nx`) |
 | `X`                     | `extend_to_line_bounds` | Extend selection to line boundaries                                          |
 | `Alt+x`                 | `shrink_to_line_bounds` | Shrink selection to full line boundaries                                     |
-| `>` / `<`               | `indent / unindent`     | Indent / Unindent selected lines by 4 spaces                                 |
+| `>` / `<`               | `indent / unindent`     | Indent / Unindent selected lines by 4 spaces and return to `Normal` mode     |
 | `1`–`9`, `0`            | `count_prefix`          | Numeric count prefixes for extending motions (e.g. `3w`, `2x`, `5l`)         |
-| `;`                     | `collapse_selection`    | Collapse selection and return to `Normal` mode                               |
+| `;`                     | `collapse_selection`    | Collapse selection to a single cursor                                        |
 | `Alt+;`                 | `flip_selections`       | Swap selection anchor and cursor head                                        |
 | `v` / `Escape`          | `exit_select_mode`      | Exit Select mode and return to `Normal` mode                                 |
 
@@ -204,7 +204,7 @@ Actions execute immediately on whatever is currently selected:
 | `ms<char>`     | `surround_add`             | Surround active selection (or word under cursor) with delimiter `<char>`                                   |
 | `mr<old><new>` | `surround_replace`         | Replace surrounding delimiter `<old>` with `<new>` (e.g. `mr"'` or `mrb[`)                                 |
 | `md<char>`     | `surround_delete`          | Delete surrounding delimiter `<char>` (e.g. `md"` or `md(`)                                                |
-| `mi<char>`     | `select_textobject_inner`  | Select **inside** textobject into Select/Visual mode (`"`, `'`, `` ` ``, `()`, `[]`, `{}`, `<>`, `w`, `W`) |
+| `mi<char>`     | `select_textobject_inner`  | Select **inside** textobject (`"`, `'`, `` ` ``, `()`, `[]`, `{}`, `<>`, `w`, `W`)                         |
 | `ma<char>`     | `select_textobject_around` | Select **around** textobject including delimiters and surrounding whitespace                               |
 
 **Supported Delimiters & Textobjects:**
@@ -421,7 +421,7 @@ t68k-fish-helix/
 │   ├── __fish_helix_trim_selection.fish               # Selection whitespace trimming ('_')
 │   └── __fish_helix_yank.fish                         # Selection-first yank ('y')
 └── tests/
-    └── test_helix_bindings.fish                       # 395 automated unit and interactive PTY tests
+    └── test_helix_bindings.fish                       # Automated unit and interactive PTY tests
 ```
 
 ---
