@@ -694,6 +694,28 @@ assert_equal "$env_w_8" "10" "find_next_word_end w selects baz"
 set -l env_W_0 (__fish_helix_find_next_word_end "W" "$env_buf" 0)
 assert_equal "$env_W_0" "10" "find_next_word_end W considers = part of BIGWORD FOO_BAR=baz"
 
+# __fish_helix_step_word_end tests (Helix e/E stepping)
+set -l step_e_0 (__fish_helix_step_word_end "e" "foo bar baz" 0)
+assert_equal "$step_e_0[1]:$step_e_0[2]" "0:2" "step_word_end e from start of foo selects 0..2"
+
+set -l step_e_2 (__fish_helix_step_word_end "e" "foo bar baz" 2)
+assert_equal "$step_e_2[1]:$step_e_2[2]" "3:6" "step_word_end e from end of foo skips space and selects 3..6"
+
+set -l step_e_6 (__fish_helix_step_word_end "e" "foo bar baz" 6)
+assert_equal "$step_e_6[1]:$step_e_6[2]" "7:10" "step_word_end e from end of bar skips space and selects 7..10"
+
+set -l step_e_dot (__fish_helix_step_word_end "e" "foo.bar" 2)
+assert_equal "$step_e_dot[1]:$step_e_dot[2]" "3:3" "step_word_end e from end of foo before punct selects 3..3"
+
+set -l step_E_dot (__fish_helix_step_word_end "E" "foo.bar baz" 2)
+assert_equal "$step_E_dot[1]:$step_E_dot[2]" "2:6" "step_word_end E continues across punct to end of BIGWORD 2..6"
+
+set -l step_e_ws (__fish_helix_step_word_end "e" "foo   " 2)
+assert_equal "$step_e_ws[1]:$step_e_ws[2]" "3:5" "step_word_end e on trailing spaces selects trailing spaces 3..5"
+
+set -l step_e_env (__fish_helix_step_word_end "e" "FOO_BAR=baz" 0)
+assert_equal "$step_e_env[1]:$step_e_env[2]" "0:6" "step_word_end e treats underscore as word char 0..6"
+
 # Verify normal mode w does not switch to visual mode
 set -l test_w_mode (fish -i --no-config -c "
     source $plugin_dir/functions/fish_helix_key_bindings.fish
@@ -2858,11 +2880,11 @@ if not wait_for(b"P> "):
 buf = b""
 
 steps = [
-    # 1: gh w b on echo hello collapses selection and moves cursor to 0
+    # 1: gh w b on echo hello selects backward to 0 ([echo ]) matching Helix
     (b"echo hello", 0.05), (b"\x1b", 0.08), (b"ghwb", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
-    # 2: gh W B on echo hello collapses selection and moves cursor to 0
+    # 2: gh W B on echo hello selects backward to 0 ([echo ]) matching Helix
     (b"i", 0.04), (b"echo hello", 0.05), (b"\x1b", 0.08), (b"ghWB", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
-    # 3: gh w Alt-; b (backward selection touching 0) collapses selection and moves cursor to 0
+    # 3: gh w Alt-; b (backward selection touching 0) keeps selection ([echo ]) at cursor 0
     (b"i", 0.04), (b"echo hello", 0.05), (b"\x1b", 0.08), (b"ghw\x1b;b", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
     # 4-5: x on partial word selection expands to full line first, second x extends down
     (b"i", 0.04), (b"line1 word2\x1b\rline2\x1b\rline3", 0.05), (b"\x1b", 0.08), (b"ggwx", 0.06), (b"\x07", 0.08), (b"x", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
@@ -2896,9 +2918,9 @@ print(buf.decode("utf-8", errors="replace").replace("\r\n", "\n"))
     set -l bx_states (string match -r -a 'BX BUF=\[[^\]]*\] SEL=\[[^\]]*\] POS=\[[^\]]*\] MODE=\[[^\]]*\]' -- "$pty_bx_out")
     assert_equal (count $bx_states) "10" "PTY b/B & x: Captured all 10 checkpoints"
     if test (count $bx_states) -ge 10
-        assert_equal "$bx_states[1]" 'BX BUF=[echo hello] SEL=[] POS=[0] MODE=[default]' "PTY: gh w b collapses selection and moves cursor to 0"
-        assert_equal "$bx_states[2]" 'BX BUF=[echo hello] SEL=[] POS=[0] MODE=[default]' "PTY: gh W B collapses selection and moves cursor to 0"
-        assert_equal "$bx_states[3]" 'BX BUF=[echo hello] SEL=[] POS=[0] MODE=[default]' "PTY: gh w Alt-; b collapses backward selection and moves cursor to 0"
+        assert_equal "$bx_states[1]" 'BX BUF=[echo hello] SEL=[echo ] POS=[0] MODE=[default]' "PTY: gh w b selects backward to 0 ('echo ') matching Helix"
+        assert_equal "$bx_states[2]" 'BX BUF=[echo hello] SEL=[echo ] POS=[0] MODE=[default]' "PTY: gh W B selects backward to 0 ('echo ') matching Helix"
+        assert_equal "$bx_states[3]" 'BX BUF=[echo hello] SEL=[echo ] POS=[0] MODE=[default]' "PTY: gh w Alt-; b keeps backward selection at 0 matching Helix"
         assert_equal "$bx_states[4]" 'BX BUF=[line1 word2\nline2\nline3] SEL=[line1 word2] POS=[10] MODE=[default]' "PTY: gg w x expands partial selection to full line 1 first"
         assert_equal "$bx_states[5]" 'BX BUF=[line1 word2\nline2\nline3] SEL=[line1 word2\nline2] POS=[17] MODE=[default]' "PTY: second x extends full line selection down to line 2"
         assert_equal "$bx_states[6]" 'BX BUF=[line1\nline2] SEL=[line1] POS=[4] MODE=[visual]' "PTY: gg v l x expands visual sub-line selection to full line 1"
@@ -3561,6 +3583,168 @@ print(buf.decode("utf-8", errors="replace").replace("\r\n", "\n"))
     end
 else
     echo "  SKIP: python3 not available for selection retention PTY tests"
+end
+
+
+# ==============================================================================
+# --- Testing Word End (e/E) & w/W/b/B Helix Alignment (Interactive PTY) ---
+# ==============================================================================
+echo
+echo "--- Testing Word End (e/E) & w/W/b/B Helix Alignment (PTY) ---"
+
+if type -q python3
+    set -l pty_we_out (env PLUGIN_DIR="$plugin_dir" TERM=dumb python3 -c '
+import fcntl, os, pty, select, subprocess, termios, time
+
+plugin_dir = os.environ.get("PLUGIN_DIR")
+
+state_hook = r"""
+set -g fish_autosuggestion_enabled 0
+function fish_prompt; echo -n "P> "; end
+function fish_greeting; end
+for m in insert default visual
+    bind -M $m ctrl-g '\''printf "\\nWE BUF=[%s] SEL=[%s] POS=[%s] MODE=[%s]\\n" "$(string join "\\\\n" -- (commandline -b))" "$(string join "\\\\n" -- (commandline -s))" "$(commandline -C)" "$fish_bind_mode"'\''
+end
+"""
+
+init_cmd = f"""
+set -p fish_function_path {plugin_dir}/functions
+fish_helix_key_bindings
+{state_hook}
+"""
+
+master, slave = pty.openpty()
+def setup_pty():
+    os.setsid()
+    fcntl.ioctl(slave, termios.TIOCSCTTY, 0)
+
+proc = subprocess.Popen(
+    ["fish", "--no-config", "-i", "--init-command", init_cmd],
+    stdin=slave, stdout=slave, stderr=slave,
+    preexec_fn=setup_pty, close_fds=True,
+)
+os.close(slave)
+
+buf = b""
+def drain(timeout=0.12):
+    global buf
+    end = time.time() + timeout
+    while time.time() < end:
+        r, _, _ = select.select([master], [], [], 0.02)
+        if r:
+            try:
+                chunk = os.read(master, 4096)
+                if not chunk:
+                    break
+                buf += chunk
+            except OSError:
+                break
+
+def wait_for(needle, timeout=4.0):
+    end = time.time() + timeout
+    while time.time() < end:
+        drain(0.04)
+        if needle in buf:
+            return True
+    return False
+
+def send(data, pause=0.05):
+    os.write(master, data)
+    time.sleep(pause)
+    drain(0.04)
+
+if not wait_for(b"P> "):
+    os.close(master)
+    proc.kill()
+    proc.wait()
+    raise SystemExit("PTY WE prompt timeout")
+buf = b""
+
+steps = [
+    # 1-2: reported bug: gh l l e selects " bar" (not "o bar"), then e selects " baz"
+    (b"foo bar baz", 0.05), (b"\x1b", 0.08), (b"ghlle", 0.06), (b"\x07", 0.08), (b"e", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 3: gh e e selects " bar"
+    (b"i", 0.04), (b"foo bar baz", 0.05), (b"\x1b", 0.08), (b"ghee", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 4-5: E twin: gh l l E and gh E E select " bar"
+    (b"i", 0.04), (b"foo bar baz", 0.05), (b"\x1b", 0.08), (b"ghllE", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    (b"i", 0.04), (b"foo bar baz", 0.05), (b"\x1b", 0.08), (b"ghEE", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 6-7: counts 2e and 2E
+    (b"i", 0.04), (b"foo bar baz", 0.05), (b"\x1b", 0.08), (b"gh2e", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    (b"i", 0.04), (b"foo bar baz", 0.05), (b"\x1b", 0.08), (b"gh2E", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 8-12: visual mode e/E
+    (b"i", 0.04), (b"foo bar baz", 0.05), (b"\x1b", 0.08), (b"ghllve", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    (b"i", 0.04), (b"foo bar baz", 0.05), (b"\x1b", 0.08), (b"ghvlle", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    (b"i", 0.04), (b"foo bar baz", 0.05), (b"\x1b", 0.08), (b"ghv2e", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    (b"i", 0.04), (b"foo bar baz", 0.05), (b"\x1b", 0.08), (b"glvhhhe", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    (b"i", 0.04), (b"foo bar baz", 0.05), (b"\x1b", 0.08), (b"ghvEE", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 13-15: single-char words a b c (gh e, e, gh v e)
+    (b"i", 0.04), (b"a b c", 0.05), (b"\x1b", 0.08), (b"ghe", 0.06), (b"\x07", 0.08), (b"e", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    (b"i", 0.04), (b"a b c", 0.05), (b"\x1b", 0.08), (b"ghve", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 16-19: underscore & punct FOO_BAR=baz
+    (b"i", 0.04), (b"FOO_BAR=baz", 0.05), (b"\x1b", 0.08), (b"ghe", 0.06), (b"\x07", 0.08), (b"e", 0.06), (b"\x07", 0.08), (b"e", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    (b"i", 0.04), (b"FOO_BAR=baz", 0.05), (b"\x1b", 0.08), (b"ghve", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 20-22: punct, trailing spaces, EOL
+    (b"i", 0.04), (b"foo.bar", 0.05), (b"\x1b", 0.08), (b"ghlle", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    (b"i", 0.04), (b"foo   ", 0.05), (b"\x1b", 0.08), (b"ghlle", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    (b"i", 0.04), (b"foo bar", 0.05), (b"\x1b", 0.08), (b"gle", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 23-28: item 2 w/W/b/B alignment edge cases
+    (b"i", 0.04), (b"foo bar baz", 0.05), (b"\x1b", 0.08), (b"ghllllbw", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    (b"i", 0.04), (b"foo bar baz", 0.05), (b"\x1b", 0.08), (b"ghew", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    (b"i", 0.04), (b"foo bar baz", 0.05), (b"\x1b", 0.08), (b"ghwwb", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    (b"i", 0.04), (b"foo bar baz", 0.05), (b"\x1b", 0.08), (b"ghlllb", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    (b"i", 0.04), (b"foo bar baz", 0.05), (b"\x1b", 0.08), (b"gl2b", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    (b"i", 0.04), (b"foo.bar", 0.05), (b"\x1b", 0.08), (b"ghwwb", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+]
+
+for data, pause in steps:
+    send(data, pause)
+
+send(b"exit\n", 0.15)
+drain(0.2)
+os.close(master)
+try:
+    proc.wait(timeout=2)
+except subprocess.TimeoutExpired:
+    proc.kill()
+    proc.wait()
+
+print(buf.decode("utf-8", errors="replace").replace("\r\n", "\n"))
+' 2>&1 | string collect)
+
+    set -l we_states (string match -r -a 'WE BUF=\[[^\]]*\] SEL=\[[^\]]*\] POS=\[[^\]]*\] MODE=\[[^\]]*\]' -- "$pty_we_out")
+    assert_equal (count $we_states) "28" "PTY Word End & w/W/b/B: Captured all 28 checkpoints"
+    if test (count $we_states) -ge 28
+        assert_equal "$we_states[1]"  'WE BUF=[foo bar baz] SEL=[ bar] POS=[6] MODE=[default]' "PTY: gh l l e from end of word selects ' bar'"
+        assert_equal "$we_states[2]"  'WE BUF=[foo bar baz] SEL=[ baz] POS=[10] MODE=[default]' "PTY: subsequent e from end of bar selects ' baz'"
+        assert_equal "$we_states[3]"  'WE BUF=[foo bar baz] SEL=[ bar] POS=[6] MODE=[default]' "PTY: gh e e selects ' bar'"
+        assert_equal "$we_states[4]"  'WE BUF=[foo bar baz] SEL=[ bar] POS=[6] MODE=[default]' "PTY: gh l l E selects ' bar'"
+        assert_equal "$we_states[5]"  'WE BUF=[foo bar baz] SEL=[ bar] POS=[6] MODE=[default]' "PTY: gh E E selects ' bar'"
+        assert_equal "$we_states[6]"  'WE BUF=[foo bar baz] SEL=[ bar] POS=[6] MODE=[default]' "PTY: gh 2e selects ' bar'"
+        assert_equal "$we_states[7]"  'WE BUF=[foo bar baz] SEL=[ bar] POS=[6] MODE=[default]' "PTY: gh 2E selects ' bar'"
+        assert_equal "$we_states[8]"  'WE BUF=[foo bar baz] SEL=[o bar] POS=[6] MODE=[visual]' "PTY: gh l l v e extends visual selection to end of bar"
+        assert_equal "$we_states[9]"  'WE BUF=[foo bar baz] SEL=[foo bar] POS=[6] MODE=[visual]' "PTY: gh v l l e extends visual selection from end of foo to bar"
+        assert_equal "$we_states[10]" 'WE BUF=[foo bar baz] SEL=[foo bar] POS=[6] MODE=[visual]' "PTY: gh v 2e extends visual selection across two words"
+        assert_equal "$we_states[11]" 'WE BUF=[foo bar baz] SEL=[z] POS=[10] MODE=[visual]' "PTY: gl v h h h e moves backward visual selection to word end"
+        assert_equal "$we_states[12]" 'WE BUF=[foo bar baz] SEL=[foo bar] POS=[6] MODE=[visual]' "PTY: gh v E E extends visual selection across two BIGWORDs"
+        assert_equal "$we_states[13]" 'WE BUF=[a b c] SEL=[ b] POS=[2] MODE=[default]' "PTY: single-char words gh e selects ' b'"
+        assert_equal "$we_states[14]" 'WE BUF=[a b c] SEL=[ c] POS=[4] MODE=[default]' "PTY: single-char words second e selects ' c'"
+        assert_equal "$we_states[15]" 'WE BUF=[a b c] SEL=[a b] POS=[2] MODE=[visual]' "PTY: single-char words gh v e selects 'a b'"
+        assert_equal "$we_states[16]" 'WE BUF=[FOO_BAR=baz] SEL=[FOO_BAR] POS=[6] MODE=[default]' "PTY: FOO_BAR=baz gh e selects FOO_BAR"
+        assert_equal "$we_states[17]" 'WE BUF=[FOO_BAR=baz] SEL=[=] POS=[7] MODE=[default]' "PTY: FOO_BAR=baz second e selects ="
+        assert_equal "$we_states[18]" 'WE BUF=[FOO_BAR=baz] SEL=[baz] POS=[10] MODE=[default]' "PTY: FOO_BAR=baz third e selects baz"
+        assert_equal "$we_states[19]" 'WE BUF=[FOO_BAR=baz] SEL=[FOO_BAR] POS=[6] MODE=[visual]' "PTY: FOO_BAR=baz gh v e selects FOO_BAR"
+        assert_equal "$we_states[20]" 'WE BUF=[foo.bar] SEL=[.] POS=[3] MODE=[default]' "PTY: foo.bar gh l l e selects ."
+        assert_equal "$we_states[21]" 'WE BUF=[foo   ] SEL=[   ] POS=[5] MODE=[default]' "PTY: trailing spaces gh l l e selects trailing spaces"
+        assert_equal "$we_states[22]" 'WE BUF=[foo bar] SEL=[r] POS=[6] MODE=[default]' "PTY: gl e at EOL selects last char r"
+        assert_equal "$we_states[23]" 'WE BUF=[foo bar baz] SEL=[foo ] POS=[3] MODE=[default]' "PTY: gh l l l l b w steps from cursor 0 selecting 'foo '"
+        assert_equal "$we_states[24]" 'WE BUF=[foo bar baz] SEL=[o ] POS=[3] MODE=[default]' "PTY: gh e w steps from cursor on last o selecting 'o '"
+        assert_equal "$we_states[25]" 'WE BUF=[foo bar baz] SEL=[bar ] POS=[4] MODE=[default]' "PTY: gh w w b steps back from space cursor selecting 'bar '"
+        assert_equal "$we_states[26]" 'WE BUF=[foo bar baz] SEL=[foo ] POS=[0] MODE=[default]' "PTY: gh l l l b from single space includes space"
+        assert_equal "$we_states[27]" 'WE BUF=[foo bar baz] SEL=[bar ] POS=[4] MODE=[default]' "PTY: gl 2b selects 'bar '"
+        assert_equal "$we_states[28]" 'WE BUF=[foo.bar] SEL=[foo] POS=[0] MODE=[default]' "PTY: foo.bar gh w w b excludes punct and selects foo"
+    end
+else
+    echo "  SKIP: python3 not available for Word End (e/E) PTY tests"
 end
 
 
