@@ -3234,12 +3234,13 @@ else
     set passed (math $passed + 1)
 end
 
-if command -v python3 >/dev/null 2>&1
-    set -l pty_mode_out (python3 -c '
-import pty, os, select, subprocess, time, termios, fcntl, struct
+if type -q python3
+    set -l pty_mode_out (env PLUGIN_DIR="$plugin_dir" TERM=dumb python3 -c '
+import fcntl, os, pty, select, subprocess, termios, time
 
-plugin_dir = os.path.abspath(".")
-state_hook = """
+plugin_dir = os.environ.get("PLUGIN_DIR")
+
+state_hook = r"""
 function fish_prompt; echo -n "P> "; end
 function fish_greeting; end
 for m in insert default visual
