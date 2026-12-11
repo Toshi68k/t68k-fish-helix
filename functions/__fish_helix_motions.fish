@@ -115,6 +115,60 @@ function __fish_helix_find_prev_word_start --argument-names type buf pos
     echo $cur
 end
 
+# Helper: compute one Helix `e`/`E` word-end step from 0-based `pos`.
+# Prints two lines: `start` and `target_end` (both 0-based inclusive).
+function __fish_helix_step_word_end --argument-names type buf pos
+    set -l len (string length -- "$buf")
+    if test $len -eq 0
+        echo 0
+        echo 0
+        return
+    end
+    if test $pos -ge (math $len - 1)
+        echo (math $len - 1)
+        echo (math $len - 1)
+        return
+    end
+
+    set -l start $pos
+    set -l cur_char (string sub -s (math $pos + 1) -l 1 -- "$buf")
+    set -l next_char (string sub -s (math $pos + 2) -l 1 -- "$buf")
+    set -l cur_class (__fish_helix_char_class "$type" "$cur_char")
+    set -l next_class (__fish_helix_char_class "$type" "$next_char")
+    if test $cur_class -ne 0 -a $cur_class -ne $next_class
+        set start (math $pos + 1)
+    end
+
+    set -l end_pos $start
+    while test $end_pos -lt $len
+        set -l ch (string sub -s (math $end_pos + 1) -l 1 -- "$buf")
+        if not string match -qr '^\s' -- "$ch"
+            break
+        end
+        set end_pos (math $end_pos + 1)
+    end
+
+    if test $end_pos -ge $len
+        echo $start
+        echo (math $len - 1)
+        return
+    end
+
+    set -l word_ch (string sub -s (math $end_pos + 1) -l 1 -- "$buf")
+    set -l word_class (__fish_helix_char_class "$type" "$word_ch")
+    while test $end_pos -lt $len
+        set -l ch (string sub -s (math $end_pos + 1) -l 1 -- "$buf")
+        set -l ch_class (__fish_helix_char_class "$type" "$ch")
+        if test $ch_class -ne $word_class
+            break
+        end
+        set end_pos (math $end_pos + 1)
+    end
+
+    echo $start
+    echo (math $end_pos - 1)
+end
+
 # Helix Normal mode movements (Selection-First):
 function __fish_helix_normal_w --description 'Helix normal mode: select next word start (w)'
     set -l count (__fish_helix_consume_count)
@@ -126,16 +180,7 @@ function __fish_helix_normal_w --description 'Helix normal mode: select next wor
     end
 
     set -l start $cursor
-    if commandline --selection-start >/dev/null 2>&1
-        set -l sel_start (commandline --selection-start)
-        set -l sel_end (commandline --selection-end)
-        set -l max_sel (math "max($sel_start, $sel_end)")
-        if test "$fish_cursor_selection_mode" = exclusive
-            set start (math $max_sel + 1)
-        else
-            set start $max_sel
-        end
-    else if test (math $cursor + 1) -lt $len
+    if test (math $cursor + 1) -lt $len
         set -l cur_char (string sub -s (math $cursor + 1) -l 1 -- "$buf")
         set -l next_char (string sub -s (math $cursor + 2) -l 1 -- "$buf")
         set -l cur_class (__fish_helix_char_class "w" "$cur_char")
@@ -159,6 +204,11 @@ function __fish_helix_normal_w --description 'Helix normal mode: select next wor
     set -l target_end $start
     for i in (seq $count)
         if test $i -gt 1
+            if test (math $target_end + 1) -ge $len
+                set start (math $len - 1)
+                set target_end (math $len - 1)
+                break
+            end
             set target_end (math $target_end + 1)
             while test $target_end -lt $len
                 set -l ch (string sub -s (math $target_end + 1) -l 1 -- "$buf")
@@ -166,6 +216,9 @@ function __fish_helix_normal_w --description 'Helix normal mode: select next wor
                     break
                 end
                 set target_end (math $target_end + 1)
+            end
+            if test $target_end -ge $len
+                break
             end
             set start $target_end
         end
@@ -190,42 +243,32 @@ function __fish_helix_normal_b --description 'Helix normal mode: select prev wor
     set -l buf "$(commandline -b)"
     set -l cursor (commandline -C)
     set -l len (string length -- "$buf")
-    if test $len -eq 0
+    if test $len -eq 0 -o $cursor -le 0
         return
+    end
+    if test $cursor -ge $len
+        set cursor (math $len - 1)
     end
 
     set -l anchor $cursor
-    if commandline --selection-start >/dev/null 2>&1
-        set -l sel_start (commandline --selection-start)
-        set -l sel_end (commandline --selection-end)
-        set -l min_sel (math "min($sel_start, $sel_end)")
-        set anchor (math $min_sel - 1)
-    else
-        if test $cursor -le 0
-            return
-        end
-        set -l cur_char (string sub -s (math $cursor + 1) -l 1 -- "$buf")
-        set -l prev_char (string sub -s $cursor -l 1 -- "$buf")
-        set -l cur_class (__fish_helix_char_class "w" "$cur_char")
-        set -l prev_class (__fish_helix_char_class "w" "$prev_char")
-        if test $cur_class -ne $prev_class
-            set anchor (math $cursor - 1)
-        end
-    end
-
-    if test $anchor -lt 0
-        commandline -f end-selection
-        commandline -C 0
-        commandline -f repaint-mode
-        return
+    set -l cur_char (string sub -s (math $cursor + 1) -l 1 -- "$buf")
+    set -l prev_char (string sub -s $cursor -l 1 -- "$buf")
+    set -l cur_class (__fish_helix_char_class "w" "$cur_char")
+    set -l prev_class (__fish_helix_char_class "w" "$prev_char")
+    if test $cur_class -ne 0 -a $cur_class -ne $prev_class
+        set anchor (math $cursor - 1)
     end
 
     set -l target_pos $anchor
     for i in (seq $count)
-        set target_pos (__fish_helix_find_prev_word_start "w" "$buf" $target_pos)
-        if test $target_pos -gt 0 -a $i -lt $count
-            set target_pos (math $target_pos - 1)
+        if test $i -gt 1
+            if test $target_pos -le 0
+                break
+            end
+            set anchor (math $target_pos - 1)
+            set target_pos $anchor
         end
+        set target_pos (__fish_helix_find_prev_word_start "w" "$buf" $target_pos)
     end
 
     set -l diff (math "$anchor - $target_pos")
@@ -242,9 +285,31 @@ end
 
 function __fish_helix_normal_e --description 'Helix normal mode: select next word end (e)'
     set -l count (__fish_helix_consume_count)
-    commandline -f end-selection begin-selection
+    set -l buf "$(commandline -b)"
+    set -l cursor (commandline -C)
+    set -l len (string length -- "$buf")
+    if test $len -eq 0 -o $cursor -ge $len
+        return
+    end
+
+    set -l pos $cursor
+    set -l start $cursor
+    set -l target_end $cursor
     for i in (seq $count)
-        commandline -f forward-word-end
+        set -l step (__fish_helix_step_word_end "e" "$buf" $pos)
+        set start $step[1]
+        set target_end $step[2]
+        set pos $target_end
+    end
+
+    set -l diff (math "$target_end - $start")
+    commandline -f end-selection
+    commandline -C $start
+    commandline -f begin-selection
+    set -l idx 0
+    while test $idx -lt $diff
+        commandline -f forward-char
+        set idx (math $idx + 1)
     end
     commandline -f repaint-mode
 end
@@ -259,16 +324,7 @@ function __fish_helix_normal_W --description 'Helix normal mode: select next WOR
     end
 
     set -l start $cursor
-    if commandline --selection-start >/dev/null 2>&1
-        set -l sel_start (commandline --selection-start)
-        set -l sel_end (commandline --selection-end)
-        set -l max_sel (math "max($sel_start, $sel_end)")
-        if test "$fish_cursor_selection_mode" = exclusive
-            set start (math $max_sel + 1)
-        else
-            set start $max_sel
-        end
-    else if test (math $cursor + 1) -lt $len
+    if test (math $cursor + 1) -lt $len
         set -l cur_char (string sub -s (math $cursor + 1) -l 1 -- "$buf")
         set -l next_char (string sub -s (math $cursor + 2) -l 1 -- "$buf")
         set -l cur_class (__fish_helix_char_class "W" "$cur_char")
@@ -292,6 +348,11 @@ function __fish_helix_normal_W --description 'Helix normal mode: select next WOR
     set -l target_end $start
     for i in (seq $count)
         if test $i -gt 1
+            if test (math $target_end + 1) -ge $len
+                set start (math $len - 1)
+                set target_end (math $len - 1)
+                break
+            end
             set target_end (math $target_end + 1)
             while test $target_end -lt $len
                 set -l ch (string sub -s (math $target_end + 1) -l 1 -- "$buf")
@@ -299,6 +360,9 @@ function __fish_helix_normal_W --description 'Helix normal mode: select next WOR
                     break
                 end
                 set target_end (math $target_end + 1)
+            end
+            if test $target_end -ge $len
+                break
             end
             set start $target_end
         end
@@ -323,42 +387,32 @@ function __fish_helix_normal_B --description 'Helix normal mode: select prev WOR
     set -l buf "$(commandline -b)"
     set -l cursor (commandline -C)
     set -l len (string length -- "$buf")
-    if test $len -eq 0
+    if test $len -eq 0 -o $cursor -le 0
         return
+    end
+    if test $cursor -ge $len
+        set cursor (math $len - 1)
     end
 
     set -l anchor $cursor
-    if commandline --selection-start >/dev/null 2>&1
-        set -l sel_start (commandline --selection-start)
-        set -l sel_end (commandline --selection-end)
-        set -l min_sel (math "min($sel_start, $sel_end)")
-        set anchor (math $min_sel - 1)
-    else
-        if test $cursor -le 0
-            return
-        end
-        set -l cur_char (string sub -s (math $cursor + 1) -l 1 -- "$buf")
-        set -l prev_char (string sub -s $cursor -l 1 -- "$buf")
-        set -l cur_class (__fish_helix_char_class "B" "$cur_char")
-        set -l prev_class (__fish_helix_char_class "B" "$prev_char")
-        if test $cur_class -ne $prev_class
-            set anchor (math $cursor - 1)
-        end
-    end
-
-    if test $anchor -lt 0
-        commandline -f end-selection
-        commandline -C 0
-        commandline -f repaint-mode
-        return
+    set -l cur_char (string sub -s (math $cursor + 1) -l 1 -- "$buf")
+    set -l prev_char (string sub -s $cursor -l 1 -- "$buf")
+    set -l cur_class (__fish_helix_char_class "B" "$cur_char")
+    set -l prev_class (__fish_helix_char_class "B" "$prev_char")
+    if test $cur_class -ne 0 -a $cur_class -ne $prev_class
+        set anchor (math $cursor - 1)
     end
 
     set -l target_pos $anchor
     for i in (seq $count)
-        set target_pos (__fish_helix_find_prev_word_start "B" "$buf" $target_pos)
-        if test $target_pos -gt 0 -a $i -lt $count
-            set target_pos (math $target_pos - 1)
+        if test $i -gt 1
+            if test $target_pos -le 0
+                break
+            end
+            set anchor (math $target_pos - 1)
+            set target_pos $anchor
         end
+        set target_pos (__fish_helix_find_prev_word_start "B" "$buf" $target_pos)
     end
 
     set -l diff (math "$anchor - $target_pos")
@@ -375,9 +429,31 @@ end
 
 function __fish_helix_normal_E --description 'Helix normal mode: select next WORD end (E)'
     set -l count (__fish_helix_consume_count)
-    commandline -f end-selection begin-selection
+    set -l buf "$(commandline -b)"
+    set -l cursor (commandline -C)
+    set -l len (string length -- "$buf")
+    if test $len -eq 0 -o $cursor -ge $len
+        return
+    end
+
+    set -l pos $cursor
+    set -l start $cursor
+    set -l target_end $cursor
     for i in (seq $count)
-        commandline -f forward-bigword-end
+        set -l step (__fish_helix_step_word_end "E" "$buf" $pos)
+        set start $step[1]
+        set target_end $step[2]
+        set pos $target_end
+    end
+
+    set -l diff (math "$target_end - $start")
+    commandline -f end-selection
+    commandline -C $start
+    commandline -f begin-selection
+    set -l idx 0
+    while test $idx -lt $diff
+        commandline -f forward-char
+        set idx (math $idx + 1)
     end
     commandline -f repaint-mode
 end
@@ -503,12 +579,52 @@ function __fish_helix_visual_j --description 'Helix visual mode: extend selectio
 end
 
 function __fish_helix_visual_e --description 'Helix visual mode: extend selection to word end (e)'
-    __fish_helix_run_count forward-word-end
+    set -l count (__fish_helix_consume_count)
+    set -l buf "$(commandline -b)"
+    set -l cursor (commandline -C)
+    set -l len (string length -- "$buf")
+    if test $len -eq 0 -o $cursor -ge (math $len - 1)
+        commandline -f repaint-mode
+        return
+    end
+
+    set -l target_end $cursor
+    for i in (seq $count)
+        set -l step (__fish_helix_step_word_end "e" "$buf" $target_end)
+        set target_end $step[2]
+    end
+
+    set -l diff (math "$target_end - $cursor")
+    set -l idx 0
+    while test $idx -lt $diff
+        commandline -f forward-char
+        set idx (math $idx + 1)
+    end
     commandline -f repaint-mode
 end
 
 function __fish_helix_visual_E --description 'Helix visual mode: extend selection to WORD end (E)'
-    __fish_helix_run_count forward-bigword-end
+    set -l count (__fish_helix_consume_count)
+    set -l buf "$(commandline -b)"
+    set -l cursor (commandline -C)
+    set -l len (string length -- "$buf")
+    if test $len -eq 0 -o $cursor -ge (math $len - 1)
+        commandline -f repaint-mode
+        return
+    end
+
+    set -l target_end $cursor
+    for i in (seq $count)
+        set -l step (__fish_helix_step_word_end "E" "$buf" $target_end)
+        set target_end $step[2]
+    end
+
+    set -l diff (math "$target_end - $cursor")
+    set -l idx 0
+    while test $idx -lt $diff
+        commandline -f forward-char
+        set idx (math $idx + 1)
+    end
     commandline -f repaint-mode
 end
 

@@ -12,7 +12,7 @@ The goal of this plugin is to provide a complete and authentic Helix editing exp
 
 - **Plugin**: `t68k-fish-helix`
 - **Author**: [Thorsten Titze](https://github.com/Toshi68k)
-- **Target Shell**: Fish Shell 4.5+ (Rust core, `get-key` modal wildcards, `forward-word-end`)
+- **Target Shell**: Fish Shell 4.5+ (Rust core, `get-key` modal wildcards)
 - **Supported Frameworks**: [Fisher](https://github.com/jorgebucaran/fisher), [Oh My Fish](https://github.com/oh-my-fish/oh-my-fish), manual sourcing
 
 ---
@@ -334,7 +334,7 @@ Tide natively includes a `vi_mode` item that reads Fish's `$fish_bind_mode` (whi
 ## 📦 Installation
 
 > [!NOTE]
-> Requires **Fish Shell 4.5+** (for `get-key` modal wildcards and `forward-word-end`). Check your installed version with `fish --version`.
+> Requires **Fish Shell 4.5+** (for `get-key` modal wildcards). Check your installed version with `fish --version`.
 
 ### Using [Fisher](https://github.com/jorgebucaran/fisher) (Recommended)
 ```fish
