@@ -23,6 +23,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Preserved Normal (`default`) and Select (`visual`) modes across selection and editing commands to match Helix (`x`, `X`, `Alt+x`, `%`, `mi`/`ma` preserve the active mode; `>`/`<` return to `default`; `;`, `J`, and `Alt+J` in `visual` mode stay in `visual`).
 - Guarded `__fish_helix_delete` (`d`) and `__fish_helix_change` (`c`) on empty buffers (or past-end positions) so they do not clobber default, named, or clipboard registers.
 - Collapsed active Normal (`default`) mode selections before moving on Goto commands (`gh`, `gl`, `gs` via `__fish_helix_goto_first_nonwhitespace`, `gg`, `ge`, `gt`, `gb`) and navigation keys (`left`, `right`, `home`, `end`), while preserving selection extension in `visual` mode.
 - Preserved internal and boundary newlines across multiline register/clipboard operations (`p`, `P`, `R`, `<space>R`), count-repeated pastes (`2p`), character replacement (`r`), selection extraction (`y`, `d`, `c`, `ms`), and buffer slicing (`__fish_helix_substr` + `| string collect`) so newlines are never flattened into spaces or dropped at line boundaries.

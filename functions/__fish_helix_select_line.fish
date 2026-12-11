@@ -81,6 +81,5 @@ function __fish_helix_select_line --description 'Helix: select line or extend li
         end
     end
 
-    set fish_bind_mode visual
     commandline -f repaint-mode
 end

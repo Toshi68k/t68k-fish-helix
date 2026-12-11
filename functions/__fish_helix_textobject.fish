@@ -120,7 +120,7 @@ function __fish_helix_textobject --argument-names target_mode char
     if test $end -lt $start
         commandline -f end-selection
         commandline -C $start
-        set fish_bind_mode default
+        set fish_bind_mode $prev
         commandline -f repaint-mode
         return
     end
@@ -134,6 +134,6 @@ function __fish_helix_textobject --argument-names target_mode char
         commandline -f forward-char
         set idx (math $idx + 1)
     end
-    set fish_bind_mode visual
+    set fish_bind_mode $prev
     commandline -f repaint-mode
 end

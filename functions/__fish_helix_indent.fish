@@ -81,7 +81,7 @@ function __fish_helix_indent --description 'Helix: indent line or selection (>)'
             commandline -f forward-char
             set idx (math $idx + 1)
         end
-        set fish_bind_mode visual
+        set fish_bind_mode default
     else
         commandline -C (math "$orig_cursor + $indent_len")
         set fish_bind_mode default
@@ -187,7 +187,7 @@ function __fish_helix_unindent --description 'Helix: unindent line or selection 
             commandline -f forward-char
             set idx (math $idx + 1)
         end
-        set fish_bind_mode visual
+        set fish_bind_mode default
     else
         set -l new_cur (math "max(0, $orig_cursor - $start_line_removed)")
         commandline -C $new_cur

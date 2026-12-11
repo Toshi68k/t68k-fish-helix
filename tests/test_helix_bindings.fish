@@ -573,7 +573,17 @@ set -l test_to_mode (fish -i --no-config -c "
     __fish_helix_textobject i '\"'
     echo \$fish_bind_mode
 " 2>&1 | tail -n 1 | string trim)
-assert_equal "$test_to_mode" "visual" "Textobject selection sets visual mode"
+assert_equal "$test_to_mode" "default" "Textobject selection in default mode keeps default mode"
+
+set -l test_to_vis_mode (fish -i --no-config -c "
+    source $plugin_dir/functions/fish_helix_key_bindings.fish
+    commandline -r -- 'echo \"hello world\"'
+    commandline -C 7
+    __fish_helix_enter_match_mode helix_textobject_inside visual
+    __fish_helix_textobject i '\"'
+    echo \$fish_bind_mode
+" 2>&1 | tail -n 1 | string trim)
+assert_equal "$test_to_vis_mode" "visual" "Textobject selection in visual mode preserves visual mode"
 
 # 9. Verify External Editor & Clipboard Selection Replace (Phase 2)
 echo
@@ -1640,7 +1650,7 @@ set -l test_3x (fish -i --no-config -c "
     __fish_helix_select_line
     echo \$fish_bind_mode
 " 2>&1 | tail -n 1 | string trim)
-assert_equal "$test_3x" "visual" "3x enters visual mode selecting lines"
+assert_equal "$test_3x" "default" "3x keeps default mode while selecting lines"
 
 echo
 echo "--- Testing Helix Registers (Phase 2) ---"
@@ -2543,7 +2553,7 @@ print(buf.decode("utf-8", errors="replace").replace("\r\n", "\n"))
         assert_equal "$p3_states[4]" 'P3 BUF=[aaaaaaaab] SEL=[] POS=[7] MODE=[default] REG=[a] OLD=[]' "PTY: \"by, \"bp, 3\"cp, and \"c3p all work via get-key"
         assert_equal "$p3_states[5]" 'P3 BUF=[hello hello world] SEL=[] POS=[5] MODE=[default] REG=[hello ] OLD=[]' "PTY: v w \"ay and \"aP work in visual/default modes"
         assert_equal "$p3_states[6]" 'P3 BUF=[yz] SEL=[] POS=[0] MODE=[default] REG=[hello ] OLD=[]' "PTY: \"_d preserves default register and \"<Esc> cancels"
-        assert_equal "$p3_states[7]" 'P3 BUF=[echo "hi"] SEL=[hi] POS=[7] MODE=[visual] REG=[hello ] OLD=[]' "PTY: mi\" selects inside quotes via get-key"
+        assert_equal "$p3_states[7]" 'P3 BUF=[echo "hi"] SEL=[hi] POS=[7] MODE=[default] REG=[hello ] OLD=[]' "PTY: mi\" selects inside quotes via get-key in default mode"
         assert_equal "$p3_states[8]" 'P3 BUF=[echo =word=] SEL=[] POS=[5] MODE=[default] REG=[hello ] OLD=[]' "PTY: ms* and mr*= work with arbitrary surround delimiters"
         assert_equal "$p3_states[9]" 'P3 BUF=["abc"def] SEL=[] POS=[0] MODE=[default] REG=[hello ] OLD=[]' "PTY: v ll ms\" surrounds visual selection via get-key"
         assert_equal "$p3_states[10]" 'P3 BUF=[echo "hi"] SEL=[] POS=[8] MODE=[default] REG=[hello ] OLD=[]' "PTY: mr\"<Esc> restores default mode and clears __fish_helix_surround_old"
@@ -2879,12 +2889,12 @@ print(buf.decode("utf-8", errors="replace").replace("\r\n", "\n"))
         assert_equal "$bx_states[1]" 'BX BUF=[echo hello] SEL=[] POS=[0] MODE=[default]' "PTY: gh w b collapses selection and moves cursor to 0"
         assert_equal "$bx_states[2]" 'BX BUF=[echo hello] SEL=[] POS=[0] MODE=[default]' "PTY: gh W B collapses selection and moves cursor to 0"
         assert_equal "$bx_states[3]" 'BX BUF=[echo hello] SEL=[] POS=[0] MODE=[default]' "PTY: gh w Alt-; b collapses backward selection and moves cursor to 0"
-        assert_equal "$bx_states[4]" 'BX BUF=[line1 word2\nline2\nline3] SEL=[line1 word2] POS=[10] MODE=[visual]' "PTY: gg w x expands partial selection to full line 1 first"
-        assert_equal "$bx_states[5]" 'BX BUF=[line1 word2\nline2\nline3] SEL=[line1 word2\nline2] POS=[17] MODE=[visual]' "PTY: second x extends full line selection down to line 2"
+        assert_equal "$bx_states[4]" 'BX BUF=[line1 word2\nline2\nline3] SEL=[line1 word2] POS=[10] MODE=[default]' "PTY: gg w x expands partial selection to full line 1 first"
+        assert_equal "$bx_states[5]" 'BX BUF=[line1 word2\nline2\nline3] SEL=[line1 word2\nline2] POS=[17] MODE=[default]' "PTY: second x extends full line selection down to line 2"
         assert_equal "$bx_states[6]" 'BX BUF=[line1\nline2] SEL=[line1] POS=[4] MODE=[visual]' "PTY: gg v l x expands visual sub-line selection to full line 1"
         assert_equal "$bx_states[7]" 'BX BUF=[echo hello] SEL=[echo hello] POS=[9] MODE=[visual]' "PTY: gl v h h x expands backward sub-line selection to full line"
-        assert_equal "$bx_states[8]" 'BX BUF=[line1\nline2\nline3] SEL=[line1\nline2] POS=[11] MODE=[visual]' "PTY: gg x Alt-; x normalizes backward full-line selection and extends down"
-        assert_equal "$bx_states[9]" 'BX BUF=[line1 word2\nline2\nline3] SEL=[line1 word2\nline2] POS=[17] MODE=[visual]' "PTY: gg w 2x expands partial line 1 and extends to line 2"
+        assert_equal "$bx_states[8]" 'BX BUF=[line1\nline2\nline3] SEL=[line1\nline2] POS=[11] MODE=[default]' "PTY: gg x Alt-; x normalizes backward full-line selection and extends down"
+        assert_equal "$bx_states[9]" 'BX BUF=[line1 word2\nline2\nline3] SEL=[line1 word2\nline2] POS=[17] MODE=[default]' "PTY: gg w 2x expands partial line 1 and extends to line 2"
         assert_equal "$bx_states[10]" 'BX BUF=[line1\nline2\nline3] SEL=[line1\nline2] POS=[10] MODE=[visual]' "PTY: gg l v j x expands multiline partial selection to full line bounds"
     end
 else
@@ -3196,6 +3206,177 @@ print(buf.decode("utf-8", errors="replace").replace("\r\n", "\n"))
     end
 else
     echo "  SKIP: python3 not available for empty-buffer d/c interactive PTY tests"
+end
+
+
+# ==============================================================================
+# --- Testing Normal/Select Mode Preservation (x, %, mi/ma, X, Alt-x, >/<, ;, J) ---
+# ==============================================================================
+echo
+echo "--- Testing Normal/Select Mode Preservation (Helix Alignment) ---"
+
+# Static binding checks
+set -l bind_pct_def (bind -M default % | string trim)
+if string match -q -- "*fish_bind_mode visual*" "$bind_pct_def"
+    echo "  ✗ FAIL: % in default mode must not switch to visual mode"
+    set failed (math $failed + 1)
+else
+    echo "  ✓ PASS: % in default mode does not force visual mode"
+    set passed (math $passed + 1)
+end
+
+set -l bind_vis_semi_raw (bind -M visual ';' | string trim)
+if string match -q -- "*fish_bind_mode default*" "$bind_vis_semi_raw"
+    echo "  ✗ FAIL: ; in visual mode must preserve visual mode"
+    set failed (math $failed + 1)
+else
+    echo "  ✓ PASS: ; in visual mode preserves visual mode"
+    set passed (math $passed + 1)
+end
+
+if type -q python3
+    set -l pty_mode_out (env PLUGIN_DIR="$plugin_dir" TERM=dumb python3 -c '
+import fcntl, os, pty, select, subprocess, termios, time
+
+plugin_dir = os.environ.get("PLUGIN_DIR")
+
+state_hook = r"""
+function fish_prompt; echo -n "P> "; end
+function fish_greeting; end
+for m in insert default visual
+    bind -M $m ctrl-g '\''printf "\\nHM BUF=[%s] SEL=[%s] POS=[%s] MODE=[%s]\\n" "$(string join "\\\\n" -- (commandline -b))" "$(string join "\\\\n" -- (commandline -s))" "$(commandline -C)" "$fish_bind_mode"'\''
+end
+"""
+
+init_cmd = f"""
+set -p fish_function_path {plugin_dir}/functions
+fish_helix_key_bindings
+{state_hook}
+"""
+
+master, slave = pty.openpty()
+def setup_pty():
+    os.setsid()
+    fcntl.ioctl(slave, termios.TIOCSCTTY, 0)
+
+proc = subprocess.Popen(
+    ["fish", "--no-config", "-i", "--init-command", init_cmd],
+    stdin=slave, stdout=slave, stderr=slave,
+    preexec_fn=setup_pty, close_fds=True,
+)
+os.close(slave)
+
+buf = b""
+def drain(timeout=0.12):
+    global buf
+    end = time.time() + timeout
+    while time.time() < end:
+        r, _, _ = select.select([master], [], [], 0.02)
+        if r:
+            try:
+                chunk = os.read(master, 4096)
+                if not chunk:
+                    break
+                buf += chunk
+            except OSError:
+                break
+
+def wait_for(needle, timeout=4.0):
+    end = time.time() + timeout
+    while time.time() < end:
+        drain(0.04)
+        if needle in buf:
+            return True
+    return False
+
+def send(data, pause=0.05):
+    os.write(master, data)
+    time.sleep(pause)
+    drain(0.04)
+
+if not wait_for(b"P> "):
+    os.close(master)
+    proc.kill()
+    proc.wait()
+    raise SystemExit("PTY HM prompt timeout")
+buf = b""
+
+steps = [
+    # 1: x stays in default mode
+    (b"alpha beta", 0.05), (b"\x1b", 0.08), (b"ghx", 0.06), (b"\x07", 0.08),
+    # 2: following h after x collapses selection instead of extending
+    (b"h", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 3: multiline x then w starts a new selection on line 2 instead of extending line 1
+    (b"i", 0.04), (b"line1\x1b\rline2", 0.05), (b"\x1b", 0.08), (b"ggxw", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 4: % stays in default mode, following h collapses
+    (b"i", 0.04), (b"alpha beta", 0.05), (b"\x1b", 0.08), (b"%", 0.06), (b"\x07", 0.08),
+    (b"h", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 6-10: mi( / ma( inside "x (foo bar)"
+    (b"i", 0.04), (b"x (foo bar)", 0.05), (b"\x1b", 0.08), (b"hhmi(", 0.06), (b"\x07", 0.08),
+    (b"w", 0.06), (b"\x07", 0.08),
+    (b"hhhmi(l", 0.06), (b"\x07", 0.08),
+    (b"hma(", 0.06), (b"\x07", 0.08),
+    (b"hhhvmi(", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 11: v mi" on empty "" preserves visual mode
+    (b"i", 0.04), (b"\"\"", 0.05), (b"\x1b", 0.08), (b"vmi\"", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 12: X stays in default mode
+    (b"i", 0.04), (b"alpha beta", 0.05), (b"\x1b", 0.08), (b"ghX", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 13-14: Alt-x preserves default mode (non-empty) and visual mode (sub-line)
+    (b"i", 0.04), (b"line1", 0.05), (b"\x1b", 0.08), (b"x\x1bx", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    (b"i", 0.04), (b"line1", 0.05), (b"\x1b", 0.08), (b"ghvl\x1bx", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 15-18: > and < return to default mode from both normal-selection and visual-selection
+    (b"i", 0.04), (b"echo 1", 0.05), (b"\x1b", 0.08), (b"x>", 0.06), (b"\x07", 0.08),
+    (b"x<", 0.06), (b"\x07", 0.08),
+    (b"vx>", 0.06), (b"\x07", 0.08),
+    (b"vx<", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 19-21: v ;, v J, and v Alt-J preserve visual mode
+    (b"i", 0.04), (b"hello world", 0.05), (b"\x1b", 0.08), (b"ghvw;", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    (b"i", 0.04), (b"a\x1b\rb", 0.05), (b"\x1b", 0.08), (b"ggvxJ", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    (b"i", 0.04), (b"a\x1b\rb", 0.05), (b"\x1b", 0.08), (b"ggvx\x1bJ", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+]
+
+for data, pause in steps:
+    send(data, pause)
+
+send(b"exit\n", 0.15)
+drain(0.2)
+os.close(master)
+try:
+    proc.wait(timeout=2)
+except subprocess.TimeoutExpired:
+    proc.kill()
+    proc.wait()
+
+print(buf.decode("utf-8", errors="replace").replace("\r\n", "\n"))
+' 2>&1 | string collect)
+
+    set -l hm_states (string match -r -a 'HM BUF=\[[^\]]*\] SEL=\[[^\]]*\] POS=\[[^\]]*\] MODE=\[[^\]]*\]' -- "$pty_mode_out")
+    assert_equal (count $hm_states) "21" "PTY Helix Mode Alignment: Captured all 21 checkpoints"
+    if test (count $hm_states) -ge 21
+        assert_equal "$hm_states[1]" 'HM BUF=[alpha beta] SEL=[alpha beta] POS=[9] MODE=[default]' "PTY: x selects line and stays in default mode"
+        assert_equal "$hm_states[2]" 'HM BUF=[alpha beta] SEL=[] POS=[8] MODE=[default]' "PTY: h after x collapses selection instead of extending"
+        assert_equal "$hm_states[3]" 'HM BUF=[line1\nline2] SEL=[line2] POS=[10] MODE=[default]' "PTY: w after x starts new selection on line 2 instead of extending"
+        assert_equal "$hm_states[4]" 'HM BUF=[alpha beta] SEL=[alpha beta] POS=[9] MODE=[default]' "PTY: % selects buffer and stays in default mode"
+        assert_equal "$hm_states[5]" 'HM BUF=[alpha beta] SEL=[] POS=[8] MODE=[default]' "PTY: h after % collapses selection instead of extending"
+        assert_equal "$hm_states[6]" 'HM BUF=[x (foo bar)] SEL=[foo bar] POS=[9] MODE=[default]' "PTY: mi( inside x (foo bar) stays in default mode"
+        assert_equal "$hm_states[7]" 'HM BUF=[x (foo bar)] SEL=[)] POS=[10] MODE=[default]' "PTY: w after mi( starts new selection on )"
+        assert_equal "$hm_states[8]" 'HM BUF=[x (foo bar)] SEL=[] POS=[10] MODE=[default]' "PTY: l after mi( collapses selection instead of extending"
+        assert_equal "$hm_states[9]" 'HM BUF=[x (foo bar)] SEL=[(foo bar)] POS=[10] MODE=[default]' "PTY: ma( selects around parens and stays in default mode"
+        assert_equal "$hm_states[10]" 'HM BUF=[x (foo bar)] SEL=[foo bar] POS=[9] MODE=[visual]' "PTY: v mi( preserves visual mode"
+        assert_equal "$hm_states[11]" 'HM BUF=[""] SEL=[] POS=[1] MODE=[visual]' "PTY: v mi\" on empty quotes preserves visual mode"
+        assert_equal "$hm_states[12]" 'HM BUF=[alpha beta] SEL=[alpha beta] POS=[9] MODE=[default]' "PTY: X selects line bounds and stays in default mode"
+        assert_equal "$hm_states[13]" 'HM BUF=[line1] SEL=[line1] POS=[4] MODE=[default]' "PTY: x Alt-x stays in default mode"
+        assert_equal "$hm_states[14]" 'HM BUF=[line1] SEL=[] POS=[1] MODE=[visual]' "PTY: v l Alt-x preserves visual mode"
+        assert_equal "$hm_states[15]" 'HM BUF=[    echo 1] SEL=[    echo 1] POS=[9] MODE=[default]' "PTY: x > indents and stays in default mode"
+        assert_equal "$hm_states[16]" 'HM BUF=[echo 1] SEL=[echo 1] POS=[5] MODE=[default]' "PTY: x < unindents and stays in default mode"
+        assert_equal "$hm_states[17]" 'HM BUF=[    echo 1] SEL=[    echo 1] POS=[9] MODE=[default]' "PTY: v x > indents and returns to default mode"
+        assert_equal "$hm_states[18]" 'HM BUF=[echo 1] SEL=[echo 1] POS=[5] MODE=[default]' "PTY: v x < unindents and returns to default mode"
+        assert_equal "$hm_states[19]" 'HM BUF=[hello world] SEL=[] POS=[5] MODE=[visual]' "PTY: v w ; collapses selection while staying in visual mode"
+        assert_equal "$hm_states[20]" 'HM BUF=[a b] SEL=[] POS=[0] MODE=[visual]' "PTY: v x J joins lines while staying in visual mode"
+        assert_equal "$hm_states[21]" 'HM BUF=[ab] SEL=[] POS=[0] MODE=[visual]' "PTY: v x Alt-J joins lines without space while staying in visual mode"
+    end
+else
+    echo "  SKIP: python3 not available for Helix mode preservation PTY tests"
 end
 
 

@@ -162,7 +162,7 @@ function fish_helix_key_bindings --description 'Helix-like modal key bindings fo
     bind --preset -M default X __fish_helix_extend_to_line_bounds
     bind --preset -M default \ex __fish_helix_shrink_to_line_bounds
     # % in Helix selects all buffer (NOT vim match bracket!)
-    bind --preset -M default % 'set -g __fish_helix_count; commandline -f beginning-of-buffer begin-selection end-of-buffer repaint-mode; set fish_bind_mode visual'
+    bind --preset -M default % 'set -g __fish_helix_count; commandline -f beginning-of-buffer begin-selection end-of-buffer repaint-mode'
     # ; collapses selection
     bind --preset -M default ';' 'set -g __fish_helix_count; commandline -f end-selection repaint-mode'
     # Alt-; flips selection direction
@@ -375,12 +375,12 @@ function fish_helix_key_bindings --description 'Helix-like modal key bindings fo
     bind --preset -M visual X __fish_helix_extend_to_line_bounds
     bind --preset -M visual \ex __fish_helix_shrink_to_line_bounds
     bind --preset -M visual % 'set -g __fish_helix_count; commandline -f beginning-of-buffer begin-selection end-of-buffer repaint-mode'
-    bind --preset -M visual ';' 'set -g __fish_helix_count; set -e __fish_helix_prev_mode; set -e __fish_helix_register; set -e __fish_helix_surround_old; commandline -f end-selection repaint-mode; set fish_bind_mode default'
+    bind --preset -M visual ';' 'set -g __fish_helix_count; set -e __fish_helix_prev_mode; set -e __fish_helix_register; set -e __fish_helix_surround_old; commandline -f end-selection repaint-mode'
     bind --preset -M visual \e\; 'set -g __fish_helix_count; commandline -f swap-selection-start-stop repaint-mode'
     bind --preset -M visual _ __fish_helix_trim_selection
     bind --preset -M visual \e: __fish_helix_ensure_forward_selection
-    bind --preset -M visual J '__fish_helix_join_lines with_space; set fish_bind_mode default'
-    bind --preset -M visual \eJ '__fish_helix_join_lines no_space; set fish_bind_mode default'
+    bind --preset -M visual J '__fish_helix_join_lines with_space'
+    bind --preset -M visual \eJ '__fish_helix_join_lines no_space'
     bind --preset -M visual r __fish_helix_prepare_replace
     bind --preset -M visual v 'set -g __fish_helix_count; set -e __fish_helix_prev_mode; set -e __fish_helix_register; set -e __fish_helix_surround_old; commandline -f end-selection repaint-mode; set fish_bind_mode default'
     bind --preset -M visual escape 'set -g __fish_helix_count; set -e __fish_helix_prev_mode; set -e __fish_helix_register; set -e __fish_helix_surround_old; commandline -f end-selection repaint-mode; set fish_bind_mode default'
