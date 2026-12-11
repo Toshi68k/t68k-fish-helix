@@ -2891,6 +2891,167 @@ else
     echo "  SKIP: python3 not available for b/B & x interactive PTY tests"
 end
 
+# ==============================================================================
+# --- Testing Normal-Mode Selection Collapse on Goto & Arrow/Home/End Keys ---
+# ==============================================================================
+echo
+echo "--- Testing Normal-Mode Selection Collapse on Goto & Arrow/Home/End Keys ---"
+
+for seq in g,h g,l g,g g,e g,t g,b left right home end
+    set -l bind_def (bind -M default $seq | string trim)
+    assert_contains "$bind_def" "end-selection" "$seq in default mode collapses selection"
+    assert_contains "$bind_def" "repaint-mode" "$seq in default mode repaints mode"
+end
+
+for seq in g,h g,l g,g g,e left right home end
+    set -l bind_vis (bind -M visual $seq | string trim)
+    if string match -q "*end-selection*" -- "$bind_vis"
+        echo "  ✗ FAIL: $seq in visual mode must not collapse selection ($bind_vis)"
+        set -g failed (math $failed + 1)
+    else
+        echo "  ✓ PASS: $seq in visual mode extends selection without end-selection"
+        set -g passed (math $passed + 1)
+    end
+end
+
+if type -q python3
+    set -l pty_goto_out (env PLUGIN_DIR="$plugin_dir" TERM=dumb python3 -c '
+import fcntl, os, pty, select, subprocess, termios, time
+
+plugin_dir = os.environ.get("PLUGIN_DIR")
+
+state_hook = r"""
+function fish_prompt; echo -n "P> "; end
+function fish_greeting; end
+for m in insert default visual
+    bind -M $m ctrl-g '\''printf "\\nGT BUF=[%s] SEL=[%s] POS=[%s] MODE=[%s]\\n" "$(string join "\\\\n" -- (commandline -b))" "$(string join "\\\\n" -- (commandline -s))" "$(commandline -C)" "$fish_bind_mode"'\''
+end
+"""
+
+init_cmd = f"""
+set -p fish_function_path {plugin_dir}/functions
+fish_helix_key_bindings
+{state_hook}
+"""
+
+master, slave = pty.openpty()
+def setup_pty():
+    os.setsid()
+    fcntl.ioctl(slave, termios.TIOCSCTTY, 0)
+
+proc = subprocess.Popen(
+    ["fish", "--no-config", "-i", "--init-command", init_cmd],
+    stdin=slave, stdout=slave, stderr=slave,
+    preexec_fn=setup_pty, close_fds=True,
+)
+os.close(slave)
+
+buf = b""
+def drain(timeout=0.12):
+    global buf
+    end = time.time() + timeout
+    while time.time() < end:
+        r, _, _ = select.select([master], [], [], 0.02)
+        if r:
+            try:
+                chunk = os.read(master, 4096)
+                if not chunk:
+                    break
+                buf += chunk
+            except OSError:
+                break
+
+def wait_for(needle, timeout=4.0):
+    end = time.time() + timeout
+    while time.time() < end:
+        drain(0.04)
+        if needle in buf:
+            return True
+    return False
+
+def send(data, pause=0.05):
+    os.write(master, data)
+    time.sleep(pause)
+    drain(0.04)
+
+if not wait_for(b"P> "):
+    os.close(master)
+    proc.kill()
+    proc.wait()
+    raise SystemExit("PTY Goto prompt timeout")
+buf = b""
+
+steps = [
+    # 1: w then gh collapses selection and moves to col 0
+    (b"echo hello world", 0.05), (b"\x1b", 0.08), (b"gh", 0.04), (b"w", 0.05), (b"gh", 0.05), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 2: w then gl collapses selection and moves to EOL
+    (b"i", 0.04), (b"echo hello world", 0.05), (b"\x1b", 0.08), (b"gh", 0.04), (b"w", 0.05), (b"gl", 0.05), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 3: w then gs collapses selection and moves to first non-whitespace
+    (b"i", 0.04), (b"  echo hello", 0.05), (b"\x1b", 0.08), (b"gh", 0.04), (b"w", 0.05), (b"w", 0.05), (b"gs", 0.05), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 4: w then Right collapses selection and moves 1 char right
+    (b"i", 0.04), (b"echo hello world", 0.05), (b"\x1b", 0.08), (b"gh", 0.04), (b"w", 0.05), (b"\x1b[C", 0.05), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 5: w then Left collapses selection and moves 1 char left
+    (b"i", 0.04), (b"echo hello world", 0.05), (b"\x1b", 0.08), (b"gh", 0.04), (b"w", 0.05), (b"\x1b[D", 0.05), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 6: w then Home collapses selection and moves to col 0
+    (b"i", 0.04), (b"echo hello world", 0.05), (b"\x1b", 0.08), (b"gh", 0.04), (b"w", 0.05), (b"\x1b[H", 0.05), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 7: w then End collapses selection and moves to EOL
+    (b"i", 0.04), (b"echo hello world", 0.05), (b"\x1b", 0.08), (b"gh", 0.04), (b"w", 0.05), (b"\x1b[F", 0.05), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 8: multiline w then ge collapses selection and moves to buffer end
+    (b"i", 0.04), (b"line1\x1b\rline2", 0.05), (b"\x1b", 0.08), (b"gg", 0.04), (b"w", 0.05), (b"ge", 0.05), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 9: multiline w then gg collapses selection and moves to buffer start
+    (b"i", 0.04), (b"line1\x1b\rline2", 0.05), (b"\x1b", 0.08), (b"w", 0.05), (b"gg", 0.05), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 10: multiline w then gt collapses selection and moves to buffer top
+    (b"i", 0.04), (b"line1\x1b\rline2", 0.05), (b"\x1b", 0.08), (b"w", 0.05), (b"gt", 0.05), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 11: multiline w then gb collapses selection and moves to buffer bottom
+    (b"i", 0.04), (b"line1\x1b\rline2", 0.05), (b"\x1b", 0.08), (b"gg", 0.04), (b"w", 0.05), (b"gb", 0.05), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 12: visual mode Right extends selection
+    (b"i", 0.04), (b"echo hello world", 0.05), (b"\x1b", 0.08), (b"gh", 0.04), (b"v", 0.04), (b"\x1b[C", 0.05), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 13: visual mode End extends selection from w
+    (b"i", 0.04), (b"echo hello world", 0.05), (b"\x1b", 0.08), (b"gh", 0.04), (b"w", 0.05), (b"v", 0.04), (b"\x1b[F", 0.05), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 14: visual mode gs extends selection to first non-whitespace
+    (b"i", 0.04), (b"  echo hello", 0.05), (b"\x1b", 0.08), (b"gl", 0.04), (b"v", 0.04), (b"gs", 0.05), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 15: visual mode ge extends selection across lines
+    (b"i", 0.04), (b"line1\x1b\rline2", 0.05), (b"\x1b", 0.08), (b"gg", 0.04), (b"v", 0.04), (b"ge", 0.05), (b"\x07", 0.08), (b"\x03", 0.06),
+]
+
+for data, pause in steps:
+    send(data, pause)
+
+send(b"exit\n", 0.15)
+drain(0.2)
+os.close(master)
+try:
+    proc.wait(timeout=2)
+except subprocess.TimeoutExpired:
+    proc.kill()
+    proc.wait()
+
+print(buf.decode("utf-8", errors="replace").replace("\r\n", "\n"))
+' 2>&1 | string collect)
+
+    set -l gt_states (string match -r -a 'GT BUF=\[[^\]]*\] SEL=\[[^\]]*\] POS=\[[^\]]*\] MODE=\[[^\]]*\]' -- "$pty_goto_out")
+    assert_equal (count $gt_states) "15" "PTY Goto/Nav: Captured all 15 checkpoints"
+    if test (count $gt_states) -ge 15
+        assert_equal "$gt_states[1]" 'GT BUF=[echo hello world] SEL=[] POS=[0] MODE=[default]' "PTY: w then gh collapses selection and moves to col 0"
+        assert_equal "$gt_states[2]" 'GT BUF=[echo hello world] SEL=[] POS=[15] MODE=[default]' "PTY: w then gl collapses selection and moves to EOL"
+        assert_equal "$gt_states[3]" 'GT BUF=[  echo hello] SEL=[] POS=[2] MODE=[default]' "PTY: w then gs collapses selection and moves to first non-whitespace"
+        assert_equal "$gt_states[4]" 'GT BUF=[echo hello world] SEL=[] POS=[5] MODE=[default]' "PTY: w then Right collapses selection and moves right"
+        assert_equal "$gt_states[5]" 'GT BUF=[echo hello world] SEL=[] POS=[3] MODE=[default]' "PTY: w then Left collapses selection and moves left"
+        assert_equal "$gt_states[6]" 'GT BUF=[echo hello world] SEL=[] POS=[0] MODE=[default]' "PTY: w then Home collapses selection and moves to col 0"
+        assert_equal "$gt_states[7]" 'GT BUF=[echo hello world] SEL=[] POS=[15] MODE=[default]' "PTY: w then End collapses selection and moves to EOL"
+        assert_equal "$gt_states[8]" 'GT BUF=[line1\nline2] SEL=[] POS=[10] MODE=[default]' "PTY: multiline w then ge collapses selection and moves to buffer end"
+        assert_equal "$gt_states[9]" 'GT BUF=[line1\nline2] SEL=[] POS=[0] MODE=[default]' "PTY: multiline w then gg collapses selection and moves to buffer start"
+        assert_equal "$gt_states[10]" 'GT BUF=[line1\nline2] SEL=[] POS=[0] MODE=[default]' "PTY: multiline w then gt collapses selection and moves to buffer top"
+        assert_equal "$gt_states[11]" 'GT BUF=[line1\nline2] SEL=[] POS=[10] MODE=[default]' "PTY: multiline w then gb collapses selection and moves to buffer bottom"
+        assert_equal "$gt_states[12]" 'GT BUF=[echo hello world] SEL=[ec] POS=[1] MODE=[visual]' "PTY: visual Right extends selection"
+        assert_equal "$gt_states[13]" 'GT BUF=[echo hello world] SEL=[echo hello world] POS=[15] MODE=[visual]' "PTY: visual End extends selection from w"
+        assert_equal "$gt_states[14]" 'GT BUF=[  echo hello] SEL=[echo hello] POS=[2] MODE=[visual]' "PTY: visual gs extends selection to first non-whitespace"
+        assert_equal "$gt_states[15]" 'GT BUF=[line1\nline2] SEL=[line1\nline2] POS=[10] MODE=[visual]' "PTY: visual ge extends selection across lines"
+    end
+else
+    echo "  SKIP: python3 not available for Goto & Arrow/Home/End interactive PTY tests"
+end
+
 
 echo
 echo "================================================="

@@ -1,5 +1,8 @@
 function __fish_helix_goto_first_nonwhitespace --description 'Helix: goto first non-whitespace character on line (gs)'
     set -g __fish_helix_count
+    if test "$fish_bind_mode" = default
+        commandline -f end-selection
+    end
     commandline -f beginning-of-line
     set -l line_no (commandline -L)
     set -l buf_lines (commandline -b | string split \n)

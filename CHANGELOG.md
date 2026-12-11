@@ -23,6 +23,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Collapsed active Normal (`default`) mode selections before moving on Goto commands (`gh`, `gl`, `gs` via `__fish_helix_goto_first_nonwhitespace`, `gg`, `ge`, `gt`, `gb`) and navigation keys (`left`, `right`, `home`, `end`), while preserving selection extension in `visual` mode.
 - Preserved internal and boundary newlines across multiline register/clipboard operations (`p`, `P`, `R`, `<space>R`), count-repeated pastes (`2p`), character replacement (`r`), selection extraction (`y`, `d`, `c`, `ms`), and buffer slicing (`__fish_helix_substr` + `| string collect`) so newlines are never flattened into spaces or dropped at line boundaries.
 - Preserved pending repeat counts across `"` (`__fish_helix_select_register`) so `3"cp` repeats paste 3 times interactively.
 - Guarded empty and multi-character `$fish_key` inputs (arrows, `<Backspace>`, `<Delete>`, `<Enter>`) in `__fish_helix_execute_replace`, `__fish_helix_handle_register_key`, and `__fish_helix_match_dispatch`, and restored `__fish_helix_prev_mode` on cancelled or unmatched `ms`/`md`/`mr`/`mi`/`ma` commands so minor modes never stick.
