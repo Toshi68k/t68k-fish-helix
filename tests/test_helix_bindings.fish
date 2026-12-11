@@ -3428,12 +3428,13 @@ assert_contains "$bind_vis_gb" "end-of-buffer" "gb in visual mode extends to buf
 set -l bind_rep_esc (bind -M replace_one escape | string trim)
 assert_contains "$bind_rep_esc" "__fish_helix_cancel_replace" "escape in replace_one uses __fish_helix_cancel_replace"
 
-if command -v python3 >/dev/null 2>&1
-    set -l pty_sel_out (python3 -c '
-import pty, os, select, subprocess, time, termios, fcntl
+if type -q python3
+    set -l pty_sel_out (env PLUGIN_DIR="$plugin_dir" TERM=dumb python3 -c '
+import fcntl, os, pty, select, subprocess, termios, time
 
-plugin_dir = os.path.abspath(".")
-state_hook = """
+plugin_dir = os.environ.get("PLUGIN_DIR")
+
+state_hook = r"""
 function fish_prompt; echo -n "P> "; end
 function fish_greeting; end
 for m in insert default visual replace_one
