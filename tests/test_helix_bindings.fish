@@ -2764,6 +2764,134 @@ else
     echo "  SKIP: python3 not available for multiline interactive PTY tests"
 end
 
+# ==============================================================================
+# --- Testing b/B at Buffer Start & x on Sub-Line / Backward Selections ---
+# ==============================================================================
+echo
+echo "--- Testing b/B at Buffer Start & x on Sub-Line Selections ---"
+
+if type -q python3
+    set -l pty_bx_out (env PLUGIN_DIR="$plugin_dir" TERM=dumb python3 -c '
+import fcntl, os, pty, select, subprocess, termios, time
+
+plugin_dir = os.environ.get("PLUGIN_DIR")
+
+state_hook = r"""
+function fish_prompt; echo -n "P> "; end
+function fish_greeting; end
+for m in insert default visual
+    bind -M $m ctrl-g '\''printf "\\nBX BUF=[%s] SEL=[%s] POS=[%s] MODE=[%s]\\n" "$(string join "\\\\n" -- (commandline -b))" "$(string join "\\\\n" -- (commandline -s))" "$(commandline -C)" "$fish_bind_mode"'\''
+end
+"""
+
+init_cmd = f"""
+set -p fish_function_path {plugin_dir}/functions
+fish_helix_key_bindings
+{state_hook}
+"""
+
+master, slave = pty.openpty()
+def setup_pty():
+    os.setsid()
+    fcntl.ioctl(slave, termios.TIOCSCTTY, 0)
+
+proc = subprocess.Popen(
+    ["fish", "--no-config", "-i", "--init-command", init_cmd],
+    stdin=slave, stdout=slave, stderr=slave,
+    preexec_fn=setup_pty, close_fds=True,
+)
+os.close(slave)
+
+buf = b""
+def drain(timeout=0.12):
+    global buf
+    end = time.time() + timeout
+    while time.time() < end:
+        r, _, _ = select.select([master], [], [], 0.02)
+        if r:
+            try:
+                chunk = os.read(master, 4096)
+                if not chunk:
+                    break
+                buf += chunk
+            except OSError:
+                break
+
+def wait_for(needle, timeout=4.0):
+    end = time.time() + timeout
+    while time.time() < end:
+        drain(0.04)
+        if needle in buf:
+            return True
+    return False
+
+def send(data, pause=0.05):
+    os.write(master, data)
+    time.sleep(pause)
+    drain(0.04)
+
+if not wait_for(b"P> "):
+    os.close(master)
+    proc.kill()
+    proc.wait()
+    raise SystemExit("PTY BX prompt timeout")
+buf = b""
+
+steps = [
+    # 1: gh w b on echo hello collapses selection and moves cursor to 0
+    (b"echo hello", 0.05), (b"\x1b", 0.08), (b"ghwb", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 2: gh W B on echo hello collapses selection and moves cursor to 0
+    (b"i", 0.04), (b"echo hello", 0.05), (b"\x1b", 0.08), (b"ghWB", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 3: gh w Alt-; b (backward selection touching 0) collapses selection and moves cursor to 0
+    (b"i", 0.04), (b"echo hello", 0.05), (b"\x1b", 0.08), (b"ghw\x1b;b", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 4-5: x on partial word selection expands to full line first, second x extends down
+    (b"i", 0.04), (b"line1 word2\x1b\rline2\x1b\rline3", 0.05), (b"\x1b", 0.08), (b"ggwx", 0.06), (b"\x07", 0.08), (b"x", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 6: x on visual partial selection (v l) expands to full line first
+    (b"i", 0.04), (b"line1\x1b\rline2", 0.05), (b"\x1b", 0.08), (b"ggvlx", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 7: x on backward partial selection (gl v h h) expands to full line
+    (b"i", 0.04), (b"echo hello", 0.05), (b"\x1b", 0.08), (b"glvhhx", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 8: x on backward full-line selection (gg x Alt-; x) normalizes forward and extends down
+    (b"i", 0.04), (b"line1\x1b\rline2\x1b\rline3", 0.05), (b"\x1b", 0.08), (b"ggx\x1b;x", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 9: 2x on partial selection expands to line 1 and extends to line 2
+    (b"i", 0.04), (b"line1 word2\x1b\rline2\x1b\rline3", 0.05), (b"\x1b", 0.08), (b"ggw2x", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 10: x on multiline partial selection (gg l v j x) expands both touched lines
+    (b"i", 0.04), (b"line1\x1b\rline2\x1b\rline3", 0.05), (b"\x1b", 0.08), (b"gglvjx", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+]
+
+for data, pause in steps:
+    send(data, pause)
+
+send(b"exit\n", 0.15)
+drain(0.2)
+os.close(master)
+try:
+    proc.wait(timeout=2)
+except subprocess.TimeoutExpired:
+    proc.kill()
+    proc.wait()
+
+print(buf.decode("utf-8", errors="replace").replace("\r\n", "\n"))
+' 2>&1 | string collect)
+
+    set -l bx_states (string match -r -a 'BX BUF=\[[^\]]*\] SEL=\[[^\]]*\] POS=\[[^\]]*\] MODE=\[[^\]]*\]' -- "$pty_bx_out")
+    assert_equal (count $bx_states) "10" "PTY b/B & x: Captured all 10 checkpoints"
+    if test (count $bx_states) -ge 10
+        assert_equal "$bx_states[1]" 'BX BUF=[echo hello] SEL=[] POS=[0] MODE=[default]' "PTY: gh w b collapses selection and moves cursor to 0"
+        assert_equal "$bx_states[2]" 'BX BUF=[echo hello] SEL=[] POS=[0] MODE=[default]' "PTY: gh W B collapses selection and moves cursor to 0"
+        assert_equal "$bx_states[3]" 'BX BUF=[echo hello] SEL=[] POS=[0] MODE=[default]' "PTY: gh w Alt-; b collapses backward selection and moves cursor to 0"
+        assert_equal "$bx_states[4]" 'BX BUF=[line1 word2\nline2\nline3] SEL=[line1 word2] POS=[10] MODE=[visual]' "PTY: gg w x expands partial selection to full line 1 first"
+        assert_equal "$bx_states[5]" 'BX BUF=[line1 word2\nline2\nline3] SEL=[line1 word2\nline2] POS=[17] MODE=[visual]' "PTY: second x extends full line selection down to line 2"
+        assert_equal "$bx_states[6]" 'BX BUF=[line1\nline2] SEL=[line1] POS=[4] MODE=[visual]' "PTY: gg v l x expands visual sub-line selection to full line 1"
+        assert_equal "$bx_states[7]" 'BX BUF=[echo hello] SEL=[echo hello] POS=[9] MODE=[visual]' "PTY: gl v h h x expands backward sub-line selection to full line"
+        assert_equal "$bx_states[8]" 'BX BUF=[line1\nline2\nline3] SEL=[line1\nline2] POS=[11] MODE=[visual]' "PTY: gg x Alt-; x normalizes backward full-line selection and extends down"
+        assert_equal "$bx_states[9]" 'BX BUF=[line1 word2\nline2\nline3] SEL=[line1 word2\nline2] POS=[17] MODE=[visual]' "PTY: gg w 2x expands partial line 1 and extends to line 2"
+        assert_equal "$bx_states[10]" 'BX BUF=[line1\nline2\nline3] SEL=[line1\nline2] POS=[10] MODE=[visual]' "PTY: gg l v j x expands multiline partial selection to full line bounds"
+    end
+else
+    echo "  SKIP: python3 not available for b/B & x interactive PTY tests"
+end
+
+
 echo
 echo "================================================="
 echo "Results: $passed Passed, $failed Failed"

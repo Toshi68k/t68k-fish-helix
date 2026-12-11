@@ -190,7 +190,7 @@ function __fish_helix_normal_b --description 'Helix normal mode: select prev wor
     set -l buf "$(commandline -b)"
     set -l cursor (commandline -C)
     set -l len (string length -- "$buf")
-    if test $len -eq 0 -o $cursor -le 0
+    if test $len -eq 0
         return
     end
 
@@ -201,6 +201,9 @@ function __fish_helix_normal_b --description 'Helix normal mode: select prev wor
         set -l min_sel (math "min($sel_start, $sel_end)")
         set anchor (math $min_sel - 1)
     else
+        if test $cursor -le 0
+            return
+        end
         set -l cur_char (string sub -s (math $cursor + 1) -l 1 -- "$buf")
         set -l prev_char (string sub -s $cursor -l 1 -- "$buf")
         set -l cur_class (__fish_helix_char_class "w" "$cur_char")
@@ -211,6 +214,9 @@ function __fish_helix_normal_b --description 'Helix normal mode: select prev wor
     end
 
     if test $anchor -lt 0
+        commandline -f end-selection
+        commandline -C 0
+        commandline -f repaint-mode
         return
     end
 
@@ -317,7 +323,7 @@ function __fish_helix_normal_B --description 'Helix normal mode: select prev WOR
     set -l buf "$(commandline -b)"
     set -l cursor (commandline -C)
     set -l len (string length -- "$buf")
-    if test $len -eq 0 -o $cursor -le 0
+    if test $len -eq 0
         return
     end
 
@@ -328,6 +334,9 @@ function __fish_helix_normal_B --description 'Helix normal mode: select prev WOR
         set -l min_sel (math "min($sel_start, $sel_end)")
         set anchor (math $min_sel - 1)
     else
+        if test $cursor -le 0
+            return
+        end
         set -l cur_char (string sub -s (math $cursor + 1) -l 1 -- "$buf")
         set -l prev_char (string sub -s $cursor -l 1 -- "$buf")
         set -l cur_class (__fish_helix_char_class "B" "$cur_char")
@@ -338,6 +347,9 @@ function __fish_helix_normal_B --description 'Helix normal mode: select prev WOR
     end
 
     if test $anchor -lt 0
+        commandline -f end-selection
+        commandline -C 0
+        commandline -f repaint-mode
         return
     end
 
