@@ -88,26 +88,26 @@ In Helix Normal mode, movements **select/replace** the range. Pressing `d` delet
 
 Entered with `v`. In this mode, movements **extend** the selection from the anchor:
 
-| Key                     | Action                  | Description                                                                  |
-|-------------------------|-------------------------|------------------------------------------------------------------------------|
-| `w` / `b` / `e`         | `extend_word_*`         | Extend selection forward/backward by word                                    |
-| `W` / `B` / `E`         | `extend_bigword_*`      | Extend selection forward/backward by WORD                                    |
-| `h` / `j` / `k` / `l`   | `extend_char_*`         | Extend selection left / down / up / right                                    |
-| `t<char>` / `f<char>`   | `extend_till/find`      | Extend selection forward till / to `<char>`                                  |
-| `t<Enter>` / `f<Enter>` | `extend_to_eol`         | **Extend selection all the way to the end of the line**                      |
-| `T<char>` / `F<char>`   | `extend_till/find_back` | Extend selection backward till / to `<char>`                                 |
-| `T<Enter>` / `F<Enter>` | `extend_to_bol`         | Extend selection backward to the start of the line                           |
-| `gh` / `gl`             | `extend_line_bounds`    | Extend selection to start / end of line                                      |
-| `gg` / `ge`             | `extend_buffer_bounds`  | Extend selection to top / end of buffer                                      |
-| `mm`                    | `extend_match_bracket`  | Extend selection to matching bracket                                         |
-| `x`                     | `extend_line_below`     | Extend selection down by one full line (or `N` lines with count prefix `Nx`) |
-| `X`                     | `extend_to_line_bounds` | Extend selection to line boundaries                                          |
-| `Alt+x`                 | `shrink_to_line_bounds` | Shrink selection to full line boundaries                                     |
-| `>` / `<`               | `indent / unindent`     | Indent / Unindent selected lines by 4 spaces and return to `Normal` mode     |
-| `1`–`9`, `0`            | `count_prefix`          | Numeric count prefixes for extending motions (e.g. `3w`, `2x`, `5l`)         |
-| `;`                     | `collapse_selection`    | Collapse selection to a single cursor                                        |
-| `Alt+;`                 | `flip_selections`       | Swap selection anchor and cursor head                                        |
-| `v` / `Escape`          | `exit_select_mode`      | Exit Select mode and return to `Normal` mode                                 |
+| Key                       | Action                  | Description                                                                   |
+|---------------------------|-------------------------|-------------------------------------------------------------------------------|
+| `w` / `b` / `e`           | `extend_word_*`         | Extend selection forward/backward by word                                     |
+| `W` / `B` / `E`           | `extend_bigword_*`      | Extend selection forward/backward by WORD                                     |
+| `h` / `j` / `k` / `l`     | `extend_char_*`         | Extend selection left / down / up / right                                     |
+| `t<char>` / `f<char>`     | `extend_till/find`      | Extend selection forward till / to `<char>`                                   |
+| `t<Enter>` / `f<Enter>`   | `extend_to_eol`         | **Extend selection all the way to the end of the line**                       |
+| `T<char>` / `F<char>`     | `extend_till/find_back` | Extend selection backward till / to `<char>`                                  |
+| `T<Enter>` / `F<Enter>`   | `extend_to_bol`         | Extend selection backward to the start of the line                            |
+| `gh` / `gl`               | `extend_line_bounds`    | Extend selection to start / end of line                                       |
+| `gg` / `ge` / `gt` / `gb` | `extend_buffer_bounds`  | Extend selection to top / end of buffer                                       |
+| `mm`                      | `extend_match_bracket`  | Extend selection to matching bracket                                          |
+| `x`                       | `extend_line_below`     | Extend selection down by one full line (or `N` lines with count prefix `Nx`)  |
+| `X`                       | `extend_to_line_bounds` | Extend selection to line boundaries                                           |
+| `Alt+x`                   | `shrink_to_line_bounds` | Shrink selection to full line boundaries                                      |
+| `>` / `<`                 | `indent / unindent`     | Indent / Unindent selected lines by 4 spaces and return to `Normal` mode      |
+| `1`–`9`, `0`              | `count_prefix`          | Numeric count prefixes for extending motions (e.g. `3w`, `2x`, `5l`)          |
+| `;`                       | `collapse_selection`    | Collapse selection to a single cursor                                         |
+| `Alt+;`                   | `flip_selections`       | Swap selection anchor and cursor head                                         |
+| `v` / `Escape`            | `exit_select_mode`      | Exit Select mode and return to `Normal` mode (keeps selection; `;` collapses) |
 
 ---
 
@@ -404,6 +404,7 @@ t68k-fish-helix/
 │   ├── __fish_helix_goto_first_nonwhitespace.fish     # Jump to first non-whitespace ('gs')
 │   ├── __fish_helix_history.fish                      # History search & Atuin integration ('/', '?', 'Ctrl-r', 'Up')
 │   ├── __fish_helix_indent.fish                       # Line indent / unindent ('>', '<')
+│   ├── __fish_helix_insert.fish                       # Selection-collapsing insert transitions ('i', 'a')
 │   ├── __fish_helix_join_lines.fish                   # Line joining ('J', 'Alt-J')
 │   ├── __fish_helix_match_bracket.fish                # Matching bracket or quote jump ('mm', 'gm')
 │   ├── __fish_helix_motions.fish                      # Word/char motions in Normal & Visual modes

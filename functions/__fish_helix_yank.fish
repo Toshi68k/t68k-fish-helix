@@ -34,7 +34,6 @@ function __fish_helix_yank --argument-names reg --description 'Helix: yank selec
         __fish_helix_set_register "$reg" "$text"
     end
 
-    commandline -f end-selection
     set fish_bind_mode default
     commandline -f repaint-mode
 end

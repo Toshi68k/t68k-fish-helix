@@ -143,30 +143,32 @@ assert_contains "$bind_ins_up" "__fish_helix_up" "Up in insert mode invokes up d
 
 # Insert mode transitions
 set -l bind_i (bind -M default i | string trim)
-assert_contains "$bind_i" "insert" "i enters insert mode"
+assert_contains "$bind_i" "-m insert" "i transitions mode to insert"
+assert_contains "$bind_i" "__fish_helix_insert_before" "i uses __fish_helix_insert_before"
 
 set -l bind_a (bind -M default a | string trim)
-assert_contains "$bind_a" "forward-char" "a appends after cursor"
+assert_contains "$bind_a" "-m insert" "a transitions mode to insert"
+assert_contains "$bind_a" "__fish_helix_insert_after" "a uses __fish_helix_insert_after"
 
 set -l bind_I (bind -M default I | string trim)
 assert_contains "$bind_I" "beginning-of-line" "I inserts at beginning of line"
+assert_contains "$bind_I" "end-selection" "I collapses active selection"
 
 set -l bind_A (bind -M default A | string trim)
 assert_contains "$bind_A" "end-of-line" "A inserts at end of line"
 assert_contains "$bind_A" "-m insert" "A transitions mode to insert"
 assert_contains "$bind_A" "exclusive" "A sets fish_cursor_end_mode exclusive so it appends after last character"
-
-set -l bind_a_check (bind -M default a | string trim)
-assert_contains "$bind_a_check" "-m insert" "a transitions mode to insert"
-assert_contains "$bind_a_check" "exclusive" "a sets fish_cursor_end_mode exclusive so it can advance past last character"
+assert_contains "$bind_A" "end-selection" "A collapses active selection"
 
 set -l bind_o (bind -M default o | string trim)
 assert_contains "$bind_o" "insert-line-under" "o opens line below"
 assert_contains "$bind_o" "exclusive" "o sets fish_cursor_end_mode exclusive"
+assert_contains "$bind_o" "end-selection" "o collapses active selection"
 
 set -l bind_O (bind -M default O | string trim)
 assert_contains "$bind_O" "insert-line-over" "O opens line above"
 assert_contains "$bind_O" "exclusive" "O sets fish_cursor_end_mode exclusive"
+assert_contains "$bind_O" "end-selection" "O collapses active selection"
 
 # Visual (Select) mode insert transitions
 set -l bind_vis_A (bind -M visual A | string trim)
@@ -182,13 +184,21 @@ assert_contains "$bind_vis_I" "end-selection" "Visual I collapses selection"
 
 set -l bind_vis_i (bind -M visual i | string trim)
 assert_contains "$bind_vis_i" "-m insert" "Visual i enters insert mode"
-assert_contains "$bind_vis_i" "end-selection" "Visual i collapses selection"
+assert_contains "$bind_vis_i" "__fish_helix_insert_before" "Visual i uses __fish_helix_insert_before"
 
 set -l bind_vis_a (bind -M visual a | string trim)
-assert_contains "$bind_vis_a" "forward-char" "Visual a advances after selection"
 assert_contains "$bind_vis_a" "-m insert" "Visual a enters insert mode"
-assert_contains "$bind_vis_a" "exclusive" "Visual a sets cursor end mode exclusive"
-assert_contains "$bind_vis_a" "end-selection" "Visual a collapses selection"
+assert_contains "$bind_vis_a" "__fish_helix_insert_after" "Visual a uses __fish_helix_insert_after"
+
+set -l bind_vis_o (bind -M visual o | string trim)
+assert_contains "$bind_vis_o" "insert-line-under" "Visual o opens line below"
+assert_contains "$bind_vis_o" "-m insert" "Visual o enters insert mode"
+assert_contains "$bind_vis_o" "end-selection" "Visual o collapses selection"
+
+set -l bind_vis_O (bind -M visual O | string trim)
+assert_contains "$bind_vis_O" "insert-line-over" "Visual O opens line above"
+assert_contains "$bind_vis_O" "-m insert" "Visual O enters insert mode"
+assert_contains "$bind_vis_O" "end-selection" "Visual O collapses selection"
 
 # Insert mode deletion keys
 set -l bind_bs (bind -M insert backspace | string trim)
@@ -2352,7 +2362,7 @@ print(run_pty_session(autoload_init, autoload_steps))
         assert_equal "$p2_states[5]" "P2 BUF=[alpha betaalpha ] SEL=[] POS=[15] MODE=[default] KR=[abcde]" "PTY: p pastes after active selection without replacing it"
         assert_equal "$p2_states[6]" "P2 BUF=[alpha alpha beta] SEL=[] POS=[11] MODE=[default] KR=[abcde]" "PTY: P pastes before active selection without replacing it"
         assert_equal "$p2_states[7]" "P2 BUF=[alpha alpha ] SEL=[] POS=[11] MODE=[default] KR=[abcde]" "PTY: R replaces active selection with yanked register"
-        assert_equal "$p2_states[8]" "P2 BUF=[alpha] SEL=[] POS=[4] MODE=[default] KR=[abcde]" "PTY: non-mutating yank allows u to undo prior edit without deleting text"
+        assert_equal "$p2_states[8]" "P2 BUF=[alpha] SEL=[alpha] POS=[4] MODE=[default] KR=[abcde]" "PTY: non-mutating yank preserves selection and allows u to undo prior edit without deleting text"
         assert_equal "$p2_states[9]" "P2 BUF=[HELLO worlD] SEL=[] POS=[10] MODE=[default] KR=[abcde]" "PTY: ~ toggles case of active selection and EOL single char"
         assert_equal "$p2_states[10]" "P2 BUF=[a b c] SEL=[a ] POS=[1] MODE=[default] KR=[abcde]" "PTY: normal w selects 1-char word and trailing space cleanly"
         assert_equal "$p2_states[11]" "P2 BUF=[a b c] SEL=[a b ] POS=[3] MODE=[visual] KR=[abcde]" "PTY: visual w selects consecutive 1-char words cleanly"
@@ -3377,6 +3387,180 @@ print(buf.decode("utf-8", errors="replace").replace("\r\n", "\n"))
     end
 else
     echo "  SKIP: python3 not available for Helix mode preservation PTY tests"
+end
+
+
+# ==============================================================================
+# --- Testing Selection Retention on Esc/v/y & Insert Transitions (Helix) ---
+# ==============================================================================
+echo
+echo "--- Testing Selection Retention (Esc/v/y) & Insert Transitions ---"
+
+for m_seq in "default escape" "default ctrl-[" "visual v" "visual escape" "visual ctrl-["
+    set -l parts (string split ' ' -- $m_seq)
+    set -l b_mode $parts[1]
+    set -l b_key $parts[2]
+    set -l b_out (bind -M $b_mode $b_key | string trim)
+    if string match -q -- "*end-selection*" "$b_out"
+        echo "  ✗ FAIL: $b_mode $b_key must not drop selection via end-selection"
+        set failed (math $failed + 1)
+    else
+        echo "  ✓ PASS: $b_mode $b_key preserves active selection"
+        set passed (math $passed + 1)
+    end
+end
+
+set -l bind_vis_spy (bind -M visual ' ',y | string trim)
+if string match -q -- "*end-selection*" "$bind_vis_spy"
+    echo "  ✗ FAIL: visual ' ',y must not drop selection via end-selection"
+    set failed (math $failed + 1)
+else
+    echo "  ✓ PASS: visual ' ',y preserves active selection"
+    set passed (math $passed + 1)
+end
+
+set -l bind_vis_gt (bind -M visual g,t | string trim)
+assert_contains "$bind_vis_gt" "beginning-of-buffer" "gt in visual mode extends to buffer start"
+
+set -l bind_vis_gb (bind -M visual g,b | string trim)
+assert_contains "$bind_vis_gb" "end-of-buffer" "gb in visual mode extends to buffer end"
+
+set -l bind_rep_esc (bind -M replace_one escape | string trim)
+assert_contains "$bind_rep_esc" "__fish_helix_cancel_replace" "escape in replace_one uses __fish_helix_cancel_replace"
+
+if type -q python3
+    set -l pty_sel_out (env PLUGIN_DIR="$plugin_dir" TERM=dumb python3 -c '
+import fcntl, os, pty, select, subprocess, termios, time
+
+plugin_dir = os.environ.get("PLUGIN_DIR")
+
+state_hook = r"""
+function fish_prompt; echo -n "P> "; end
+function fish_greeting; end
+for m in insert default visual replace_one
+    bind -M $m ctrl-g '\''printf "\\nSR BUF=[%s] SEL=[%s] POS=[%s] MODE=[%s]\\n" "$(string join "\\\\n" -- (commandline -b))" "$(string join "\\\\n" -- (commandline -s))" "$(commandline -C)" "$fish_bind_mode"'\''
+end
+"""
+
+init_cmd = f"""
+set -p fish_function_path {plugin_dir}/functions
+fish_helix_key_bindings
+{state_hook}
+"""
+
+master, slave = pty.openpty()
+def setup_pty():
+    os.setsid()
+    fcntl.ioctl(slave, termios.TIOCSCTTY, 0)
+
+proc = subprocess.Popen(
+    ["fish", "--no-config", "-i", "--init-command", init_cmd],
+    stdin=slave, stdout=slave, stderr=slave,
+    preexec_fn=setup_pty, close_fds=True,
+)
+os.close(slave)
+
+buf = b""
+def drain(timeout=0.12):
+    global buf
+    end = time.time() + timeout
+    while time.time() < end:
+        r, _, _ = select.select([master], [], [], 0.02)
+        if r:
+            try:
+                chunk = os.read(master, 4096)
+                if not chunk:
+                    break
+                buf += chunk
+            except OSError:
+                break
+
+def wait_for(needle, timeout=4.0):
+    end = time.time() + timeout
+    while time.time() < end:
+        drain(0.04)
+        if needle in buf:
+            return True
+    return False
+
+def send(data, pause=0.05):
+    os.write(master, data)
+    time.sleep(pause)
+    drain(0.04)
+
+if not wait_for(b"P> "):
+    os.close(master)
+    proc.kill()
+    proc.wait()
+    raise SystemExit("PTY SR prompt timeout")
+buf = b""
+
+steps = [
+    # 1: gh v l l Esc -> normal mode, foo still selected
+    (b"foo bar baz", 0.05), (b"\x1b", 0.08), (b"ghvll\x1b", 0.08), (b"\x07", 0.08),
+    # 2: second Esc in default mode keeps selection
+    (b"\x1b", 0.08), (b"\x07", 0.08),
+    # 3: ; in default mode collapses selection
+    (b";", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 4: gh v l l Ctrl-[ -> normal mode, foo still selected
+    (b"i", 0.04), (b"foo bar baz", 0.05), (b"\x1b", 0.08), (b"ghvll\x1b", 0.08), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 5: gh v l l v -> normal mode, foo still selected
+    (b"i", 0.04), (b"foo bar baz", 0.05), (b"\x1b", 0.08), (b"ghvllv", 0.06), (b"\x07", 0.08),
+    # 6: v l l extends kept selection
+    (b"vll", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 7: v w y returns to default mode and keeps selection
+    (b"i", 0.04), (b"foo bar baz", 0.05), (b"\x1b", 0.08), (b"ghvwy", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 8: gh v l l i X -> collapses to selection start (Xfoo bar)
+    (b"i", 0.04), (b"foo bar", 0.05), (b"\x1b", 0.08), (b"ghvlliX", 0.06), (b"\x07", 0.08), (b"\x1b", 0.08), (b"\x03", 0.06),
+    # 9: backward gh l l v h h a X -> collapses after selection end (fooX bar)
+    (b"i", 0.04), (b"foo bar", 0.05), (b"\x1b", 0.08), (b"ghllvhhaX", 0.06), (b"\x07", 0.08), (b"\x1b", 0.08), (b"\x03", 0.06),
+    # 10: default mode selection gh w i X -> collapses to selection start
+    (b"i", 0.04), (b"foo bar", 0.05), (b"\x1b", 0.08), (b"ghwiX", 0.06), (b"\x07", 0.08), (b"\x1b", 0.08), (b"\x03", 0.06),
+    # 11: default mode selection gh w A X -> collapses selection and appends at EOL
+    (b"i", 0.04), (b"foo bar", 0.05), (b"\x1b", 0.08), (b"ghwAX", 0.06), (b"\x07", 0.08), (b"\x1b", 0.08), (b"\x03", 0.06),
+    # 12: visual mode gh v l o X -> collapses selection and opens line below
+    (b"i", 0.04), (b"foo bar", 0.05), (b"\x1b", 0.08), (b"ghvloX", 0.06), (b"\x07", 0.08), (b"\x1b", 0.08), (b"\x03", 0.06),
+    # 13: gh v l l r Esc -> restores visual mode with foo selected
+    (b"i", 0.04), (b"foo bar", 0.05), (b"\x1b", 0.08), (b"ghvllr\x1b", 0.08), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 14: visual gg v gb -> extends selection to end of buffer
+    (b"i", 0.04), (b"line1\x1b\rline2", 0.05), (b"\x1b", 0.08), (b"ggvgb", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+]
+
+for data, pause in steps:
+    send(data, pause)
+
+send(b"exit\n", 0.15)
+drain(0.2)
+os.close(master)
+try:
+    proc.wait(timeout=2)
+except subprocess.TimeoutExpired:
+    proc.kill()
+    proc.wait()
+
+print(buf.decode("utf-8", errors="replace").replace("\r\n", "\n"))
+' 2>&1 | string collect)
+
+    set -l sr_states (string match -r -a 'SR BUF=\[[^\]]*\] SEL=\[[^\]]*\] POS=\[[^\]]*\] MODE=\[[^\]]*\]' -- "$pty_sel_out")
+    assert_equal (count $sr_states) "14" "PTY Selection Retention: Captured all 14 checkpoints"
+    if test (count $sr_states) -ge 14
+        assert_equal "$sr_states[1]" 'SR BUF=[foo bar baz] SEL=[foo] POS=[2] MODE=[default]' "PTY: gh v l l Esc returns to default mode and keeps selection"
+        assert_equal "$sr_states[2]" 'SR BUF=[foo bar baz] SEL=[foo] POS=[2] MODE=[default]' "PTY: second Esc in default mode keeps selection"
+        assert_equal "$sr_states[3]" 'SR BUF=[foo bar baz] SEL=[] POS=[2] MODE=[default]' "PTY: ; in default mode collapses selection"
+        assert_equal "$sr_states[4]" 'SR BUF=[foo bar baz] SEL=[foo] POS=[2] MODE=[default]' "PTY: gh v l l Ctrl-[ returns to default mode and keeps selection"
+        assert_equal "$sr_states[5]" 'SR BUF=[foo bar baz] SEL=[foo] POS=[2] MODE=[default]' "PTY: gh v l l v returns to default mode and keeps selection"
+        assert_equal "$sr_states[6]" 'SR BUF=[foo bar baz] SEL=[foo b] POS=[4] MODE=[visual]' "PTY: v l l extends kept selection"
+        assert_equal "$sr_states[7]" 'SR BUF=[foo bar baz] SEL=[foo ] POS=[3] MODE=[default]' "PTY: v w y returns to default mode and keeps selection"
+        assert_equal "$sr_states[8]" 'SR BUF=[Xfoo bar] SEL=[] POS=[1] MODE=[insert]' "PTY: gh v l l i collapses to selection start and enters insert"
+        assert_equal "$sr_states[9]" 'SR BUF=[fooX bar] SEL=[] POS=[4] MODE=[insert]' "PTY: backward gh l l v h h a collapses after selection end"
+        assert_equal "$sr_states[10]" 'SR BUF=[Xfoo bar] SEL=[] POS=[1] MODE=[insert]' "PTY: default mode selection gh w i collapses to selection start"
+        assert_equal "$sr_states[11]" 'SR BUF=[foo barX] SEL=[] POS=[8] MODE=[insert]' "PTY: default mode selection gh w A collapses selection and appends at EOL"
+        assert_equal "$sr_states[12]" 'SR BUF=[foo bar\nX] SEL=[] POS=[9] MODE=[insert]' "PTY: visual gh v l o collapses selection and opens line below"
+        assert_equal "$sr_states[13]" 'SR BUF=[foo bar] SEL=[foo] POS=[2] MODE=[visual]' "PTY: gh v l l r Esc restores visual mode with selection intact"
+        assert_equal "$sr_states[14]" 'SR BUF=[line1\nline2] SEL=[line1\nline2] POS=[10] MODE=[visual]' "PTY: visual gg v gb extends selection to end of buffer"
+    end
+else
+    echo "  SKIP: python3 not available for selection retention PTY tests"
 end
 
 
