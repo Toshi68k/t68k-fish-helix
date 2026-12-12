@@ -86,7 +86,7 @@ function fish_helix_key_bindings --description 'Helix-like modal key bindings fo
     bind --preset -M default left 'set -g __fish_helix_count' end-selection backward-char repaint-mode
     bind --preset -M default right 'set -g __fish_helix_count' end-selection forward-char repaint-mode
     bind --preset -M default home 'set -g __fish_helix_count' end-selection beginning-of-line repaint-mode
-    bind --preset -M default end 'set -g __fish_helix_count' end-selection end-of-line repaint-mode
+    bind --preset -M default end 'set -g __fish_helix_count' end-selection __fish_helix_goto_line_end repaint-mode
 
     # Execute commandline from Normal mode
     bind --preset -M default -m insert enter end-selection execute
@@ -95,12 +95,12 @@ function fish_helix_key_bindings --description 'Helix-like modal key bindings fo
     bind --preset -M default -m insert ctrl-enter end-selection execute
 
     # Cancel commandline / clear
-    bind --preset -M default ctrl-c 'set -g __fish_helix_count; set -e __fish_helix_prev_mode; set -e __fish_helix_register; set -e __fish_helix_surround_old; commandline -f end-selection clear-commandline repaint-mode'
+    bind --preset -M default ctrl-c 'set -g __fish_helix_count; set -e __fish_helix_prev_mode; set -e __fish_helix_register; set -e __fish_helix_surround_old; set -e __fish_helix_jump_kind; set -e __fish_helix_jump_prev_mode; commandline -f end-selection clear-commandline repaint-mode'
     bind --preset -M default :,q exit
 
     # Reset repeat count & register on escape in default mode (keep selection, matching Helix normal_mode)
-    bind --preset -M default escape 'set -g __fish_helix_count; set -e __fish_helix_prev_mode; set -e __fish_helix_register; set -e __fish_helix_surround_old; commandline -f repaint-mode'
-    bind --preset -M default ctrl-\[ 'set -g __fish_helix_count; set -e __fish_helix_prev_mode; set -e __fish_helix_register; set -e __fish_helix_surround_old; commandline -f repaint-mode'
+    bind --preset -M default escape 'set -g __fish_helix_count; set -e __fish_helix_prev_mode; set -e __fish_helix_register; set -e __fish_helix_surround_old; set -e __fish_helix_jump_kind; set -e __fish_helix_jump_prev_mode; commandline -f repaint-mode'
+    bind --preset -M default ctrl-\[ 'set -g __fish_helix_count; set -e __fish_helix_prev_mode; set -e __fish_helix_register; set -e __fish_helix_surround_old; set -e __fish_helix_jump_kind; set -e __fish_helix_jump_prev_mode; commandline -f repaint-mode'
 
     # Digit counts for repeat motions (1-9, and 0 when count already started)
     for i in (seq 1 9)
@@ -131,30 +131,13 @@ function fish_helix_key_bindings --description 'Helix-like modal key bindings fo
     bind --preset -M default B __fish_helix_normal_B
     bind --preset -M default E __fish_helix_normal_E
 
-    bind --preset -M default f 'set -g __fish_helix_count' end-selection begin-selection forward-jump repaint-mode
-    bind --preset -M default F 'set -g __fish_helix_count' end-selection begin-selection backward-jump repaint-mode
-    bind --preset -M default t 'set -g __fish_helix_count' end-selection begin-selection forward-jump-till repaint-mode
-    bind --preset -M default T 'set -g __fish_helix_count' end-selection begin-selection backward-jump-till repaint-mode
+    bind --preset -M default f '__fish_helix_prepare_jump f'
+    bind --preset -M default F '__fish_helix_prepare_jump F'
+    bind --preset -M default t '__fish_helix_prepare_jump t'
+    bind --preset -M default T '__fish_helix_prepare_jump T'
 
-    # Enter in jump motions jumps to line bounds (Helix behavior)
-    bind --preset -M default t,enter 'set -g __fish_helix_count; commandline -f end-selection begin-selection end-of-line repaint-mode'
-    bind --preset -M default t,ctrl-j 'set -g __fish_helix_count; commandline -f end-selection begin-selection end-of-line repaint-mode'
-    bind --preset -M default t,ctrl-m 'set -g __fish_helix_count; commandline -f end-selection begin-selection end-of-line repaint-mode'
-
-    bind --preset -M default f,enter 'set -g __fish_helix_count; commandline -f end-selection begin-selection end-of-line repaint-mode'
-    bind --preset -M default f,ctrl-j 'set -g __fish_helix_count; commandline -f end-selection begin-selection end-of-line repaint-mode'
-    bind --preset -M default f,ctrl-m 'set -g __fish_helix_count; commandline -f end-selection begin-selection end-of-line repaint-mode'
-
-    bind --preset -M default T,enter 'set -g __fish_helix_count; commandline -f end-selection begin-selection beginning-of-line repaint-mode'
-    bind --preset -M default T,ctrl-j 'set -g __fish_helix_count; commandline -f end-selection begin-selection beginning-of-line repaint-mode'
-    bind --preset -M default T,ctrl-m 'set -g __fish_helix_count; commandline -f end-selection begin-selection beginning-of-line repaint-mode'
-
-    bind --preset -M default F,enter 'set -g __fish_helix_count; commandline -f end-selection begin-selection beginning-of-line repaint-mode'
-    bind --preset -M default F,ctrl-j 'set -g __fish_helix_count; commandline -f end-selection begin-selection beginning-of-line repaint-mode'
-    bind --preset -M default F,ctrl-m 'set -g __fish_helix_count; commandline -f end-selection begin-selection beginning-of-line repaint-mode'
-
-    bind --preset -M default \e. 'set -g __fish_helix_count' end-selection begin-selection repeat-jump repaint-mode
-    bind --preset -M default \e, 'set -g __fish_helix_count' end-selection begin-selection repeat-jump-reverse repaint-mode
+    bind --preset -M default \e. '__fish_helix_repeat_jump forward default'
+    bind --preset -M default \e, '__fish_helix_repeat_jump reverse default'
 
     # --- Normal Mode: Selection Manipulation ---
     # x in Helix selects line (NOT vim delete char!)
@@ -213,7 +196,7 @@ function fish_helix_key_bindings --description 'Helix-like modal key bindings fo
 
     # --- Goto Sub-Mode (g) ---
     bind --preset -M default g,h 'set -g __fish_helix_count' end-selection beginning-of-line repaint-mode
-    bind --preset -M default g,l 'set -g __fish_helix_count' end-selection end-of-line repaint-mode
+    bind --preset -M default g,l 'set -g __fish_helix_count' end-selection __fish_helix_goto_line_end repaint-mode
     bind --preset -M default g,s __fish_helix_goto_first_nonwhitespace
     bind --preset -M default g,g 'set -g __fish_helix_count' end-selection beginning-of-buffer repaint-mode
     bind --preset -M default g,e 'set -g __fish_helix_count' end-selection end-of-buffer repaint-mode
@@ -260,6 +243,15 @@ function fish_helix_key_bindings --description 'Helix-like modal key bindings fo
         bind --preset -M $rmode ctrl-\[ __fish_helix_cancel_replace
         bind --preset -M $rmode ctrl-c __fish_helix_cancel_replace
     end
+
+    # --- Character Jump Mode (f/F/t/T) ---
+    bind --preset -M helix_jump '' get-key '__fish_helix_execute_jump "$fish_key"; set -eg fish_key'
+    bind --preset -M helix_jump enter '__fish_helix_execute_jump enter'
+    bind --preset -M helix_jump ctrl-j '__fish_helix_execute_jump enter'
+    bind --preset -M helix_jump ctrl-m '__fish_helix_execute_jump enter'
+    bind --preset -M helix_jump escape __fish_helix_cancel_jump
+    bind --preset -M helix_jump ctrl-\[ __fish_helix_cancel_jump
+    bind --preset -M helix_jump ctrl-c __fish_helix_cancel_jump
 
     # --- Register Selection Modes (") ---
     bind --preset -M helix_register '' get-key '__fish_helix_handle_register_key "$fish_key"; set -eg fish_key'
@@ -337,33 +329,17 @@ function fish_helix_key_bindings --description 'Helix-like modal key bindings fo
     bind --preset -M visual B __fish_helix_visual_B
     bind --preset -M visual E __fish_helix_visual_E
 
-    bind --preset -M visual f 'set -g __fish_helix_count' forward-jump repaint-mode
-    bind --preset -M visual F 'set -g __fish_helix_count' backward-jump repaint-mode
-    bind --preset -M visual t 'set -g __fish_helix_count' forward-jump-till repaint-mode
-    bind --preset -M visual T 'set -g __fish_helix_count' backward-jump-till repaint-mode
+    bind --preset -M visual f '__fish_helix_prepare_jump f'
+    bind --preset -M visual F '__fish_helix_prepare_jump F'
+    bind --preset -M visual t '__fish_helix_prepare_jump t'
+    bind --preset -M visual T '__fish_helix_prepare_jump T'
 
-    # In visual mode, Enter in jump motions extends selection to line bounds
-    bind --preset -M visual t,enter 'set -g __fish_helix_count; commandline -f end-of-line repaint-mode'
-    bind --preset -M visual t,ctrl-j 'set -g __fish_helix_count; commandline -f end-of-line repaint-mode'
-    bind --preset -M visual t,ctrl-m 'set -g __fish_helix_count; commandline -f end-of-line repaint-mode'
+    bind --preset -M visual \e. '__fish_helix_repeat_jump forward visual'
+    bind --preset -M visual \e, '__fish_helix_repeat_jump reverse visual'
 
-    bind --preset -M visual f,enter 'set -g __fish_helix_count; commandline -f end-of-line repaint-mode'
-    bind --preset -M visual f,ctrl-j 'set -g __fish_helix_count; commandline -f end-of-line repaint-mode'
-    bind --preset -M visual f,ctrl-m 'set -g __fish_helix_count; commandline -f end-of-line repaint-mode'
-
-    bind --preset -M visual T,enter 'set -g __fish_helix_count; commandline -f beginning-of-line repaint-mode'
-    bind --preset -M visual T,ctrl-j 'set -g __fish_helix_count; commandline -f beginning-of-line repaint-mode'
-    bind --preset -M visual T,ctrl-m 'set -g __fish_helix_count; commandline -f beginning-of-line repaint-mode'
-
-    bind --preset -M visual F,enter 'set -g __fish_helix_count; commandline -f beginning-of-line repaint-mode'
-    bind --preset -M visual F,ctrl-j 'set -g __fish_helix_count; commandline -f beginning-of-line repaint-mode'
-    bind --preset -M visual F,ctrl-m 'set -g __fish_helix_count; commandline -f beginning-of-line repaint-mode'
-
-    bind --preset -M visual \e. 'set -g __fish_helix_count' repeat-jump repaint-mode
-    bind --preset -M visual \e, 'set -g __fish_helix_count' repeat-jump-reverse repaint-mode
-
+    bind --preset -M visual end 'set -g __fish_helix_count' __fish_helix_goto_line_end repaint-mode
     bind --preset -M visual g,h 'set -g __fish_helix_count' beginning-of-line repaint-mode
-    bind --preset -M visual g,l 'set -g __fish_helix_count' end-of-line repaint-mode
+    bind --preset -M visual g,l 'set -g __fish_helix_count' __fish_helix_goto_line_end repaint-mode
     bind --preset -M visual g,s __fish_helix_goto_first_nonwhitespace
     bind --preset -M visual g,g 'set -g __fish_helix_count' beginning-of-buffer repaint-mode
     bind --preset -M visual g,e 'set -g __fish_helix_count' end-of-buffer repaint-mode
@@ -377,17 +353,17 @@ function fish_helix_key_bindings --description 'Helix-like modal key bindings fo
     bind --preset -M visual X __fish_helix_extend_to_line_bounds
     bind --preset -M visual \ex __fish_helix_shrink_to_line_bounds
     bind --preset -M visual % 'set -g __fish_helix_count; commandline -f beginning-of-buffer begin-selection end-of-buffer repaint-mode'
-    bind --preset -M visual ';' 'set -g __fish_helix_count; set -e __fish_helix_prev_mode; set -e __fish_helix_register; set -e __fish_helix_surround_old; commandline -f end-selection repaint-mode'
+    bind --preset -M visual ';' 'set -g __fish_helix_count; set -e __fish_helix_prev_mode; set -e __fish_helix_register; set -e __fish_helix_surround_old; set -e __fish_helix_jump_kind; set -e __fish_helix_jump_prev_mode; commandline -f end-selection repaint-mode'
     bind --preset -M visual \e\; 'set -g __fish_helix_count; commandline -f swap-selection-start-stop repaint-mode'
     bind --preset -M visual _ __fish_helix_trim_selection
     bind --preset -M visual \e: __fish_helix_ensure_forward_selection
     bind --preset -M visual J '__fish_helix_join_lines with_space'
     bind --preset -M visual \eJ '__fish_helix_join_lines no_space'
     bind --preset -M visual r __fish_helix_prepare_replace
-    bind --preset -M visual v 'set -g __fish_helix_count; set -e __fish_helix_prev_mode; set -e __fish_helix_register; set -e __fish_helix_surround_old; set fish_bind_mode default; commandline -f repaint-mode'
-    bind --preset -M visual escape 'set -g __fish_helix_count; set -e __fish_helix_prev_mode; set -e __fish_helix_register; set -e __fish_helix_surround_old; set fish_bind_mode default; commandline -f repaint-mode'
-    bind --preset -M visual ctrl-\[ 'set -g __fish_helix_count; set -e __fish_helix_prev_mode; set -e __fish_helix_register; set -e __fish_helix_surround_old; set fish_bind_mode default; commandline -f repaint-mode'
-    bind --preset -M visual -m default ctrl-c 'set -g __fish_helix_count; set -e __fish_helix_prev_mode; set -e __fish_helix_register; set -e __fish_helix_surround_old; set fish_bind_mode default; commandline -f end-selection clear-commandline repaint-mode'
+    bind --preset -M visual v 'set -g __fish_helix_count; set -e __fish_helix_prev_mode; set -e __fish_helix_register; set -e __fish_helix_surround_old; set -e __fish_helix_jump_kind; set -e __fish_helix_jump_prev_mode; set fish_bind_mode default; commandline -f repaint-mode'
+    bind --preset -M visual escape 'set -g __fish_helix_count; set -e __fish_helix_prev_mode; set -e __fish_helix_register; set -e __fish_helix_surround_old; set -e __fish_helix_jump_kind; set -e __fish_helix_jump_prev_mode; set fish_bind_mode default; commandline -f repaint-mode'
+    bind --preset -M visual ctrl-\[ 'set -g __fish_helix_count; set -e __fish_helix_prev_mode; set -e __fish_helix_register; set -e __fish_helix_surround_old; set -e __fish_helix_jump_kind; set -e __fish_helix_jump_prev_mode; set fish_bind_mode default; commandline -f repaint-mode'
+    bind --preset -M visual -m default ctrl-c 'set -g __fish_helix_count; set -e __fish_helix_prev_mode; set -e __fish_helix_register; set -e __fish_helix_surround_old; set -e __fish_helix_jump_kind; set -e __fish_helix_jump_prev_mode; set fish_bind_mode default; commandline -f end-selection clear-commandline repaint-mode'
     bind --preset -M visual -m insert enter end-selection execute
     bind --preset -M visual -m insert ctrl-j end-selection execute
     bind --preset -M visual -m insert ctrl-m end-selection execute
