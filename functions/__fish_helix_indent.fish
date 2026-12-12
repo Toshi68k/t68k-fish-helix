@@ -35,17 +35,21 @@ function __fish_helix_indent --description 'Helix: indent line or selection (>)'
         set -l sel_end (commandline --selection-end)
         set min_pos (math "min($sel_start, $sel_end)")
         set max_pos (math "max($sel_start, $sel_end)")
+        set -l last_pos $max_pos
+        if test "$fish_cursor_selection_mode" != exclusive -a $max_pos -gt $min_pos
+            set last_pos (math "$max_pos - 1")
+        end
 
         for i in (seq $num_lines)
             if test $min_pos -ge $line_starts[$i]
                 set start_line $i
             end
-            if test $max_pos -ge $line_starts[$i]
+            if test $last_pos -ge $line_starts[$i]
                 set end_line $i
             end
         end
 
-        if test $end_line -gt $start_line -a $max_pos -eq $line_starts[$end_line]
+        if test "$fish_cursor_selection_mode" = exclusive -a $end_line -gt $start_line -a $max_pos -eq $line_starts[$end_line]
             set end_line (math "$end_line - 1")
         end
     else
@@ -70,17 +74,19 @@ function __fish_helix_indent --description 'Helix: indent line or selection (>)'
         set -l num_indented (math "$end_line - $start_line + 1")
         set -l total_added (math "$num_indented * $indent_len")
         set -l new_min $min_pos
-        set -l new_max (math "$max_pos + $total_added")
+        if test $min_pos -gt $line_starts[$start_line]
+            set new_min (math "$min_pos + $indent_len")
+        end
+        set -l last_pos $max_pos
+        if test "$fish_cursor_selection_mode" != exclusive -a $max_pos -gt $min_pos
+            set last_pos (math "$max_pos - 1")
+        end
+        set -l new_last (math "$last_pos + $total_added")
 
         commandline -f end-selection
         commandline -C $new_min
         commandline -f begin-selection
-        set -l diff (math "$new_max - $new_min")
-        set -l idx 0
-        while test $idx -lt $diff
-            commandline -f forward-char
-            set idx (math $idx + 1)
-        end
+        commandline -C $new_last
         set fish_bind_mode default
     else
         commandline -C (math "$orig_cursor + $indent_len")
@@ -124,17 +130,21 @@ function __fish_helix_unindent --description 'Helix: unindent line or selection 
         set -l sel_end (commandline --selection-end)
         set min_pos (math "min($sel_start, $sel_end)")
         set max_pos (math "max($sel_start, $sel_end)")
+        set -l last_pos $max_pos
+        if test "$fish_cursor_selection_mode" != exclusive -a $max_pos -gt $min_pos
+            set last_pos (math "$max_pos - 1")
+        end
 
         for i in (seq $num_lines)
             if test $min_pos -ge $line_starts[$i]
                 set start_line $i
             end
-            if test $max_pos -ge $line_starts[$i]
+            if test $last_pos -ge $line_starts[$i]
                 set end_line $i
             end
         end
 
-        if test $end_line -gt $start_line -a $max_pos -eq $line_starts[$end_line]
+        if test "$fish_cursor_selection_mode" = exclusive -a $end_line -gt $start_line -a $max_pos -eq $line_starts[$end_line]
             set end_line (math "$end_line - 1")
         end
     else
@@ -169,27 +179,41 @@ function __fish_helix_unindent --description 'Helix: unindent line or selection 
     end
 
     set -l new_buf "$(string join \n -- $lines)"
+    set -l new_len (string length -- "$new_buf")
     commandline -r -- "$new_buf"
+
+    if test $new_len -eq 0
+        commandline -f end-selection
+        commandline -C 0
+        set fish_bind_mode default
+        commandline -f repaint-mode
+        return
+    end
 
     if test $is_selected -eq 1
         set -l new_min $min_pos
         if test $min_pos -gt $line_starts[$start_line]
             set new_min (math "max($line_starts[$start_line], $min_pos - $start_line_removed)")
         end
-        set -l new_max (math "max($new_min, $max_pos - $total_removed)")
+        set -l last_pos $max_pos
+        if test "$fish_cursor_selection_mode" != exclusive -a $max_pos -gt $min_pos
+            set last_pos (math "$max_pos - 1")
+        end
+        set -l new_last (math "max($new_min, $last_pos - $total_removed)")
+        if test "$fish_cursor_selection_mode" != exclusive -a $new_last -ge $new_len
+            set new_last (math "$new_len - 1")
+        end
 
         commandline -f end-selection
         commandline -C $new_min
         commandline -f begin-selection
-        set -l diff (math "$new_max - $new_min")
-        set -l idx 0
-        while test $idx -lt $diff
-            commandline -f forward-char
-            set idx (math $idx + 1)
-        end
+        commandline -C $new_last
         set fish_bind_mode default
     else
-        set -l new_cur (math "max(0, $orig_cursor - $start_line_removed)")
+        set -l new_cur (math "max($line_starts[$start_line], $orig_cursor - $start_line_removed)")
+        if test "$fish_cursor_selection_mode" != exclusive -a $new_cur -ge $new_len
+            set new_cur (math "$new_len - 1")
+        end
         commandline -C $new_cur
         set fish_bind_mode default
     end

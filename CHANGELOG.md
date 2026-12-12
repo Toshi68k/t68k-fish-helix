@@ -11,6 +11,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - New `__fish_helix_case` helper (`functions/__fish_helix_case.fish`) for selection-aware `~`, `` ` ``, and ``Alt+` `` case conversions in Normal and Visual modes.
 - New `__fish_helix_match_bracket` helper (`functions/__fish_helix_match_bracket.fish`) supporting `<>` and quote pairs (`"`, `'`, `` ` ``) for `mm` and `gm` in addition to `jump-to-matching-bracket`.
 - New `__fish_helix_substr` helper (`functions/__fish_helix_substr.fish`) to slice Fish strings while preserving internal and trailing newlines.
+- New `__fish_helix_goto_line_end` helper (`functions/__fish_helix_goto_line_end.fish`) to move to the end of the current line without invoking Fish's `end-of-line` widget.
+- New `helix_jump` minor mode and jump helpers (`functions/__fish_helix_jump.fish`) supporting `f`, `F`, `t`, `T`, `Alt+.`, and `Alt+,` with repeat counts, regex/UTF-8 safety, and underscore cursor styling in `fish_helix_cursor`.
 
 ### Changed
 
@@ -23,6 +25,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Fixed `f`, `F`, `t`, `T`, `Alt+.`, and `Alt+,` destroying existing selections or leaving stray 1-character selections when the target character is not found or canceled; routed them through the `helix_jump` `get-key` minor mode (`__fish_helix_prepare_jump`, `__fish_helix_execute_jump`, `__fish_helix_repeat_jump`) with repeat count support (`2fx`), direction-reversed `Alt+,` repeats, and regex/UTF-8 character matching.
+- Fixed `gl`, `end`, and `f`/`t`+`<Enter>` triggering Fish's `end-of-line` autosuggestion acceptance and mutating the buffer by using [`__fish_helix_goto_line_end`](functions/__fish_helix_goto_line_end.fish) directly via `commandline -C`.
+- Fixed multiline and sub-line indentation selection bounds in [`__fish_helix_indent`](functions/__fish_helix_indent.fish) and [`__fish_helix_unindent`](functions/__fish_helix_indent.fish) by converting exclusive `--selection-end` offsets to inclusive bounds, shifting mid-line selection starts on indent, replacing `forward-char` loops with `commandline -C`, and clamping empty-buffer and line-start unindent cursors accurately.
 - Fixed `e` and `E` in both Normal (`__fish_helix_normal_e`, `__fish_helix_normal_E`) and Select/Visual (`__fish_helix_visual_e`, `__fish_helix_visual_E`) modes by replacing Fish's `forward-word-end` / `forward-bigword-end` with [`__fish_helix_step_word_end`](functions/__fish_helix_motions.fish) so stepping from the last character of a word selects from the next character to the end of the next word, treats `_` as a word character, separates punctuation runs cleanly on `e` vs `E`, and matches Helix across counts and trailing whitespace.
 - Aligned Normal-mode `w`/`W` (`__fish_helix_normal_w`, `__fish_helix_normal_W`) and `b`/`B` (`__fish_helix_normal_b`, `__fish_helix_normal_B`) with Helix by stepping from the cursor position rather than selection bounds, keeping whitespace under the cursor when moving backward with `b`/`B`, and preserving the active selection when already at buffer start (`cursor <= 0`).
 - Kept the active selection when exiting Select (`visual`) mode with `Esc`, `Ctrl-[`, or `v`, when pressing `Esc`/`Ctrl-[` in Normal (`default`) mode, and when yanking with `y` or `<space>y`; aligned `i`/`a`/`I`/`A`/`o`/`O` insert transitions to collapse selections to their start/end bounds in both `default` and `visual` modes, restored `visual` mode when cancelling `r`, and added `gt`/`gb` to `visual` mode.

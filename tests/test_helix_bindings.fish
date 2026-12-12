@@ -86,7 +86,7 @@ set -l bind_gh (bind -M default g,h | string trim)
 assert_contains "$bind_gh" "beginning-of-line" "gh goes to line start (Helix)"
 
 set -l bind_gl (bind -M default g,l | string trim)
-assert_contains "$bind_gl" "end-of-line" "gl goes to line end (Helix)"
+assert_contains "$bind_gl" "__fish_helix_goto_line_end" "gl goes to line end (Helix)"
 
 set -l bind_gs (bind -M default g,s | string trim)
 assert_contains "$bind_gs" "__fish_helix_goto_first_nonwhitespace" "gs goes to first non-whitespace (Helix)"
@@ -289,17 +289,14 @@ set -l bind_vis_gh (bind -M visual g,h | string trim)
 assert_contains "$bind_vis_gh" "beginning-of-line" "gh in visual mode extends to line start"
 
 set -l bind_vis_gl (bind -M visual g,l | string trim)
-assert_contains "$bind_vis_gl" "end-of-line" "gl in visual mode extends to line end"
+assert_contains "$bind_vis_gl" "__fish_helix_goto_line_end" "gl in visual mode extends to line end"
 
-# Jump motions in visual mode (v-t-<char> and v-t-enter)
+# Jump motions in visual mode (t/f via helix_jump minor mode)
 set -l bind_vis_t (bind -M visual t | string trim)
-assert_contains "$bind_vis_t" "forward-jump-till" "t in visual mode is forward-jump-till"
+assert_contains "$bind_vis_t" "__fish_helix_prepare_jump t" "t in visual mode invokes __fish_helix_prepare_jump t"
 
-set -l bind_vis_t_enter (bind -M visual t,enter | string trim)
-assert_contains "$bind_vis_t_enter" "end-of-line" "v-t-enter in visual mode extends selection to end-of-line"
-
-set -l bind_vis_f_enter (bind -M visual f,enter | string trim)
-assert_contains "$bind_vis_f_enter" "end-of-line" "v-f-enter in visual mode extends selection to end-of-line"
+set -l bind_jump_enter (bind -M helix_jump enter | string trim)
+assert_contains "$bind_jump_enter" "__fish_helix_execute_jump enter" "enter in helix_jump jumps to line end/start"
 
 # Search / History in visual mode
 set -l bind_vis_slash (bind -M visual / | string trim)
@@ -2199,24 +2196,24 @@ set -l bind_v_def (bind -M default v | string trim)
 assert_contains "$bind_v_def" "commandline --selection-start" "v in default mode preserves existing selection"
 
 set -l bind_f_def (bind -M default f | string trim)
-assert_contains "$bind_f_def" "end-selection begin-selection forward-jump" "f in default mode creates selection on jump"
+assert_contains "$bind_f_def" "__fish_helix_prepare_jump f" "f in default mode prepares forward jump"
 
 set -l bind_t_def (bind -M default t | string trim)
-assert_contains "$bind_t_def" "end-selection begin-selection forward-jump-till" "t in default mode creates selection on jump-till"
+assert_contains "$bind_t_def" "__fish_helix_prepare_jump t" "t in default mode prepares forward jump-till"
 
 set -l bind_F_def (bind -M default F | string trim)
-assert_contains "$bind_F_def" "end-selection begin-selection backward-jump" "F in default mode creates selection on backward jump"
+assert_contains "$bind_F_def" "__fish_helix_prepare_jump F" "F in default mode prepares backward jump"
 
 set -l bind_T_def (bind -M default T | string trim)
-assert_contains "$bind_T_def" "end-selection begin-selection backward-jump-till" "T in default mode creates selection on backward jump-till"
+assert_contains "$bind_T_def" "__fish_helix_prepare_jump T" "T in default mode prepares backward jump-till"
 
-set -l bind_f_enter_def (bind -M default f,enter | string trim)
-assert_contains "$bind_f_enter_def" "end-of-line" "f<Enter> in default mode selects to EOL without switching to visual"
-if string match -q -- "*-m visual*" "$bind_f_enter_def"
-    echo "  ✗ FAIL: f<Enter> in default mode should not force visual mode"
+set -l bind_f_enter_def (bind -M helix_jump enter | string trim)
+assert_contains "$bind_f_enter_def" "__fish_helix_execute_jump enter" "f<Enter> via helix_jump selects to EOL without switching to visual"
+if string match -q -- "*-m visual*" "$bind_f_def"
+    echo "  ✗ FAIL: f in default mode should not force visual mode"
     set failed (math $failed + 1)
 else
-    echo "  ✓ PASS: f<Enter> in default mode stays in default mode"
+    echo "  ✓ PASS: f in default mode stays in default mode"
     set passed (math $passed + 1)
 end
 
@@ -3745,6 +3742,269 @@ print(buf.decode("utf-8", errors="replace").replace("\r\n", "\n"))
     end
 else
     echo "  SKIP: python3 not available for Word End (e/E) PTY tests"
+end
+
+# ==============================================================================
+# --- Testing Indent/Unindent Bounds, gl/End Autosuggestion Safety & Jump Mode ---
+# ==============================================================================
+echo
+echo "--- Testing Indent/Unindent Bounds, gl/End Autosuggestion Safety & Jump Mode ---"
+
+# 1. Binding & cursor checks
+set -l bind_end_def (bind -M default end | string trim)
+assert_contains "$bind_end_def" "__fish_helix_goto_line_end" "end in default mode uses __fish_helix_goto_line_end"
+if string match -q "*end-of-line*" -- "$bind_end_def"
+    echo "  ✗ FAIL: end in default mode must not invoke end-of-line"
+    set failed (math $failed + 1)
+else
+    echo "  ✓ PASS: end in default mode avoids end-of-line autosuggestion acceptance"
+    set passed (math $passed + 1)
+end
+
+set -l bind_end_vis (bind -M visual end | string trim)
+assert_contains "$bind_end_vis" "__fish_helix_goto_line_end" "end in visual mode uses __fish_helix_goto_line_end"
+
+set -l bind_alt_dot (bind -M default \e. | string trim)
+assert_contains "$bind_alt_dot" "__fish_helix_repeat_jump forward" "Alt-. in default mode uses __fish_helix_repeat_jump forward"
+set -l bind_alt_comma (bind -M default \e, | string trim)
+assert_contains "$bind_alt_comma" "__fish_helix_repeat_jump reverse" "Alt-, in default mode uses __fish_helix_repeat_jump reverse"
+
+set -l jump_mode_binds (bind -M helix_jump)
+set -l jump_bind_count (count $jump_mode_binds)
+set -l jump_wild (bind -M helix_jump '' | string trim)
+assert_contains "$jump_wild" "get-key" "helix_jump minor mode uses Fish 4 get-key wildcard binding"
+if test $jump_bind_count -le 10
+    echo "  ✓ PASS: Minor mode helix_jump uses minimal bindings ($jump_bind_count <= 10)"
+    set passed (math $passed + 1)
+else
+    echo "  ✗ FAIL: Minor mode helix_jump has too many bindings ($jump_bind_count)"
+    set failed (math $failed + 1)
+end
+
+set -l jump_cursor_out (fish -i --no-config -c "
+    source $plugin_dir/functions/fish_helix_cursor.fish
+    fish_helix_cursor
+    function __fish_cursor_xterm --argument-names shape; echo SHAPE:\$shape; end
+    __fish_helix_cursor fish_cursor_helix_jump
+" 2>&1 | string match -r 'SHAPE:[a-z]+' | head -n 1 | string replace 'SHAPE:' '')
+assert_equal "$jump_cursor_out" "underscore" "fish_helix_cursor styles helix_jump with underscore cursor"
+
+# 2. Functional unit checks
+set -l test_indent_incl_line1 (fish -i --no-config -c "
+    source $plugin_dir/functions/fish_helix_key_bindings.fish
+    set -g fish_cursor_selection_mode inclusive
+    commandline -r (printf '%s\n%s' 'echo 1' 'echo 2')
+    function commandline
+        if contains -- --selection-start \$argv
+            echo 0
+            return 0
+        else if contains -- --selection-end \$argv
+            echo 7
+            return 0
+        end
+        builtin commandline \$argv
+    end
+    __fish_helix_indent
+    builtin commandline -b
+" 2>&1 | tail -n 2)
+set -l expected_indent_incl (printf '%s\n%s' '    echo 1' 'echo 2')
+assert_equal "$test_indent_incl_line1" "$expected_indent_incl" "__fish_helix_indent with exclusive --selection-end at line 2 start only indents line 1"
+
+set -l test_indent_subline (fish -i --no-config -c "
+    source $plugin_dir/functions/fish_helix_key_bindings.fish
+    set -g fish_cursor_selection_mode inclusive
+    builtin commandline -r 'echo 1'
+    set -g cs_calls
+    function commandline
+        if contains -- --selection-start \$argv
+            echo 2
+            return 0
+        else if contains -- --selection-end \$argv
+            echo 4
+            return 0
+        else if test \"x\$argv[1]\" = 'x-C'; and test (count \$argv) -ge 2
+            set -g -a cs_calls \$argv[2]
+        end
+        builtin commandline \$argv
+    end
+    __fish_helix_indent
+    printf '%s|%s\n' \"\$(builtin commandline -b)\" (string join ',' -- \$cs_calls)
+" 2>&1 | tail -n 1)
+assert_equal "$test_indent_subline" "    echo 1|6,7" "__fish_helix_indent shifts mid-line selection start and end by indent width"
+
+set -l test_unindent_empty (fish -i --no-config -c "
+    source $plugin_dir/functions/fish_helix_key_bindings.fish
+    set -g fish_cursor_selection_mode inclusive
+    commandline -r '    '
+    commandline -C 2
+    __fish_helix_unindent
+    printf '%s|%s\n' \"\$(commandline -b)\" \"\$(commandline -C)\"
+" 2>&1 | tail -n 1)
+assert_equal "$test_unindent_empty" "|0" "__fish_helix_unindent emptying whitespace-only buffer clamps cursor to 0"
+
+set -l test_goto_eol_multi (fish -i --no-config -c "
+    source $plugin_dir/functions/fish_helix_key_bindings.fish
+    set -g fish_cursor_end_mode inclusive
+    commandline -r (printf '%s\n%s' 'line1' 'line2')
+    commandline -C 0
+    __fish_helix_goto_line_end
+    commandline -C
+" 2>&1 | tail -n 1)
+assert_equal "$test_goto_eol_multi" "4" "__fish_helix_goto_line_end stops at last char of current line in multiline buffer"
+
+# 3. Interactive PTY checks (with Fish autosuggestions enabled)
+if type -q python3
+    set -l pty_ab_out (env PLUGIN_DIR="$plugin_dir" TERM=dumb python3 -c '
+import fcntl, os, pty, select, subprocess, termios, time
+
+plugin_dir = os.environ.get("PLUGIN_DIR")
+
+state_hook = r"""
+function fish_prompt; echo -n "P> "; end
+function fish_greeting; end
+for m in insert default visual helix_jump
+    bind -M $m ctrl-g '\''printf "\\nAB BUF=[%s] SEL=[%s] POS=[%s] MODE=[%s]\\n" "$(string join "\\\\n" -- (commandline -b))" "$(string join "\\\\n" -- (commandline -s))" "$(commandline -C)" "$fish_bind_mode"'\''
+end
+"""
+
+init_cmd = f"""
+set -p fish_function_path {plugin_dir}/functions
+fish_helix_key_bindings
+{state_hook}
+"""
+
+master, slave = pty.openpty()
+def setup_pty():
+    os.setsid()
+    fcntl.ioctl(slave, termios.TIOCSCTTY, 0)
+
+proc = subprocess.Popen(
+    ["fish", "--no-config", "-i", "--init-command", init_cmd],
+    stdin=slave, stdout=slave, stderr=slave,
+    preexec_fn=setup_pty, close_fds=True,
+)
+os.close(slave)
+
+buf = b""
+def drain(timeout=0.12):
+    global buf
+    end = time.time() + timeout
+    while time.time() < end:
+        r, _, _ = select.select([master], [], [], 0.02)
+        if r:
+            try:
+                chunk = os.read(master, 4096)
+                if not chunk:
+                    break
+                buf += chunk
+            except OSError:
+                break
+
+def wait_for(needle, timeout=4.0):
+    end = time.time() + timeout
+    while time.time() < end:
+        drain(0.04)
+        if needle in buf:
+            return True
+    return False
+
+def send(data, pause=0.06):
+    os.write(master, data)
+    time.sleep(pause)
+    drain(0.04)
+
+if not wait_for(b"P> "):
+    os.close(master)
+    proc.kill()
+    proc.wait()
+    raise SystemExit("PTY AB prompt timeout")
+buf = b""
+
+steps = [
+    # Seed history so Fish displays autosuggestion "echo xyzzylong" when typing "echo xyz"
+    (b"echo xyzzylong\r", 0.15),
+    # 1: gl does not accept autosuggestion
+    (b"echo xyz", 0.10), (b"\x1b", 0.08), (b"gl", 0.08), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 2: End does not accept autosuggestion
+    (b"i", 0.04), (b"echo xyz", 0.10), (b"\x1b", 0.08), (b"\x1b[F", 0.08), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 3: f<Enter> does not accept autosuggestion
+    (b"i", 0.04), (b"echo xyz", 0.10), (b"\x1b", 0.08), (b"gh", 0.05), (b"f\r", 0.08), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 4: visual gl does not accept autosuggestion
+    (b"i", 0.04), (b"echo xyz", 0.10), (b"\x1b", 0.08), (b"ghvgl", 0.08), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 5-6: multiline gg gl stops on last char of line 1 and d deletes char, not newline
+    (b"i", 0.04), (b"line1\x1b\rline2", 0.06), (b"\x1b", 0.08), (b"gggl", 0.08), (b"\x07", 0.08), (b"d", 0.08), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 7-8: multiline gg x > indents only line 1 and < unindents back cleanly
+    (b"i", 0.04), (b"echo 1\x1b\recho 2", 0.06), (b"\x1b", 0.08), (b"ggx>", 0.08), (b"\x07", 0.08), (b"<", 0.08), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 9: sub-line indent shifts selection start and end
+    (b"i", 0.04), (b"echo 1", 0.06), (b"\x1b", 0.08), (b"ggllvl>", 0.08), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 10: no-selection unindent on line 2 col 0 stays on line 2 col 0
+    (b"i", 0.04), (b"    echo 1\x1b\r  echo 2", 0.06), (b"\x1b", 0.08), (b"gh<", 0.08), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 11: f miss preserves prior selection
+    (b"i", 0.04), (b"foo bar baz", 0.06), (b"\x1b", 0.08), (b"ghwfZ", 0.08), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 12: count 2fo
+    (b"i", 0.04), (b"foo bar baz", 0.06), (b"\x1b", 0.08), (b"gh2fo", 0.08), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 13-14: Alt+. repeats forward and Alt+, repeats reversed backward
+    (b"i", 0.04), (b"axbxcx", 0.06), (b"\x1b", 0.08), (b"ghfx", 0.06), (b"\x1b.", 0.06), (b"\x07", 0.08), (b"\x1b,", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 15-16: t skips adjacent char and Alt+. repeats t forward
+    (b"i", 0.04), (b"axbxcx", 0.06), (b"\x1b", 0.08), (b"ghtx", 0.06), (b"\x07", 0.08), (b"\x1b.", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 17-18: F and T backward jumps
+    (b"i", 0.04), (b"abxdxe", 0.06), (b"\x1b", 0.08), (b"glFx", 0.06), (b"\x07", 0.08), (b"glTx", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 19-21: visual count 2fx, miss fZ preserves visual selection, f<Esc> restores visual mode
+    (b"i", 0.04), (b"axbxcx", 0.06), (b"\x1b", 0.08), (b"ghv2fx", 0.06), (b"\x07", 0.08), (b"fZ", 0.06), (b"\x07", 0.08), (b"f\x1b", 0.08), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 22-25: regex metachars +, [, UTF-8, and non-char Left arrow abort
+    (b"i", 0.04), (b"a+b[c]caf\xc3\xa9", 0.06), (b"\x1b", 0.08), (b"ghf+", 0.06), (b"\x07", 0.08), (b"f[", 0.06), (b"\x07", 0.08), (b"f\xc3\xa9", 0.06), (b"\x07", 0.08), (b"f\x1b[D", 0.08), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 26-27: visual t<Enter> and F<Enter> jump to EOL/BOL in visual mode
+    (b"i", 0.04), (b"a*b c", 0.06), (b"\x1b", 0.08), (b"ghf*", 0.06), (b"vt\r", 0.08), (b"\x07", 0.08), (b"F\r", 0.08), (b"\x07", 0.08), (b"\x03", 0.06),
+]
+
+for data, pause in steps:
+    send(data, pause)
+
+send(b"exit\n", 0.15)
+drain(0.2)
+os.close(master)
+try:
+    proc.wait(timeout=2)
+except subprocess.TimeoutExpired:
+    proc.kill()
+    proc.wait()
+
+print(buf.decode("utf-8", errors="replace").replace("\r\n", "\n"))
+' 2>&1 | string collect)
+
+    set -l ab_states (string match -r -a 'AB BUF=\[.*\] MODE=\[[a-z_]*\]' -- "$pty_ab_out")
+    assert_equal (count $ab_states) "27" "PTY Indent/GotoEnd/Jump: Captured all 27 checkpoints"
+    if test (count $ab_states) -ge 27
+        assert_equal "$ab_states[1]"  'AB BUF=[echo xyz] SEL=[] POS=[7] MODE=[default]' "PTY: gl does not accept Fish autosuggestion"
+        assert_equal "$ab_states[2]"  'AB BUF=[echo xyz] SEL=[] POS=[7] MODE=[default]' "PTY: End does not accept Fish autosuggestion"
+        assert_equal "$ab_states[3]"  'AB BUF=[echo xyz] SEL=[echo xyz] POS=[7] MODE=[default]' "PTY: f<Enter> does not accept Fish autosuggestion"
+        assert_equal "$ab_states[4]"  'AB BUF=[echo xyz] SEL=[echo xyz] POS=[7] MODE=[visual]' "PTY: visual gl does not accept Fish autosuggestion"
+        assert_equal "$ab_states[5]"  'AB BUF=[line1\nline2] SEL=[] POS=[4] MODE=[default]' "PTY: multiline gg gl stops on last char of line 1"
+        assert_equal "$ab_states[6]"  'AB BUF=[line\nline2] SEL=[] POS=[4] MODE=[default]' "PTY: multiline gg gl d deletes char, not newline"
+        assert_equal "$ab_states[7]"  'AB BUF=[    echo 1\necho 2] SEL=[    echo 1] POS=[10] MODE=[default]' "PTY: gg x > indents only line 1"
+        assert_equal "$ab_states[8]"  'AB BUF=[echo 1\necho 2] SEL=[echo 1] POS=[6] MODE=[default]' "PTY: < unindents back cleanly without touching line 2"
+        assert_equal "$ab_states[9]"  'AB BUF=[    echo 1] SEL=[ho] POS=[7] MODE=[default]' "PTY: gg l l v l > shifts mid-line selection bounds"
+        assert_equal "$ab_states[10]" 'AB BUF=[    echo 1\necho 2] SEL=[] POS=[11] MODE=[default]' "PTY: no-selection < on line 2 col 0 stays on line 2 col 0"
+        assert_equal "$ab_states[11]" 'AB BUF=[foo bar baz] SEL=[foo ] POS=[3] MODE=[default]' "PTY: f miss preserves prior selection in default mode"
+        assert_equal "$ab_states[12]" 'AB BUF=[foo bar baz] SEL=[foo] POS=[2] MODE=[default]' "PTY: 2fo selects to second occurrence of o"
+        assert_equal "$ab_states[13]" 'AB BUF=[axbxcx] SEL=[xbx] POS=[3] MODE=[default]' "PTY: Alt+. repeats forward f jump"
+        assert_equal "$ab_states[14]" 'AB BUF=[axbxcx] SEL=[xbx] POS=[1] MODE=[default]' "PTY: Alt+, repeats f jump in reverse direction"
+        assert_equal "$ab_states[15]" 'AB BUF=[axbxcx] SEL=[axb] POS=[2] MODE=[default]' "PTY: gh t x skips adjacent x and stops before next x"
+        assert_equal "$ab_states[16]" 'AB BUF=[axbxcx] SEL=[bxc] POS=[4] MODE=[default]' "PTY: Alt+. repeats t jump forward"
+        assert_equal "$ab_states[17]" 'AB BUF=[abxdxe] SEL=[xe] POS=[4] MODE=[default]' "PTY: gl F x jumps backward to x"
+        assert_equal "$ab_states[18]" 'AB BUF=[abxdxe] SEL=[dxe] POS=[3] MODE=[default]' "PTY: gl T x jumps backward till x"
+        assert_equal "$ab_states[19]" 'AB BUF=[axbxcx] SEL=[axbx] POS=[3] MODE=[visual]' "PTY: visual 2fx extends selection across two matches"
+        assert_equal "$ab_states[20]" 'AB BUF=[axbxcx] SEL=[axbx] POS=[3] MODE=[visual]' "PTY: visual f miss preserves selection and visual mode"
+        assert_equal "$ab_states[21]" 'AB BUF=[axbxcx] SEL=[axbx] POS=[3] MODE=[visual]' "PTY: f<Esc> cancels jump and restores visual mode"
+        assert_equal "$ab_states[22]" 'AB BUF=[a+b[c]café] SEL=[a+] POS=[1] MODE=[default]' "PTY: f+ escapes regex metacharacter +"
+        assert_equal "$ab_states[23]" 'AB BUF=[a+b[c]café] SEL=[+b[] POS=[3] MODE=[default]' "PTY: f[ escapes regex metacharacter ["
+        assert_equal "$ab_states[24]" 'AB BUF=[a+b[c]café] SEL=[[c]café] POS=[9] MODE=[default]' "PTY: UTF-8 jump fé matches multi-byte char"
+        assert_equal "$ab_states[25]" 'AB BUF=[a+b[c]café] SEL=[[c]café] POS=[9] MODE=[default]' "PTY: non-char Left arrow aborts jump preserving selection"
+        assert_equal "$ab_states[26]" 'AB BUF=[a*b c] SEL=[a*b c] POS=[4] MODE=[visual]' "PTY: visual t<Enter> extends selection to EOL"
+        assert_equal "$ab_states[27]" 'AB BUF=[a*b c] SEL=[a] POS=[0] MODE=[visual]' "PTY: visual F<Enter> shrinks selection to BOL"
+    end
+else
+    echo "  SKIP: python3 not available for Indent/GotoEnd/Jump PTY tests"
 end
 
 
