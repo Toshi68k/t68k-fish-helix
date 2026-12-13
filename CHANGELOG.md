@@ -25,6 +25,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Fixed `I` (`insert_at_line_start`) in both Normal (`default`) and Select (`visual`) modes to move to the first non-whitespace character via `__fish_helix_goto_first_nonwhitespace` instead of column 0 (`beginning-of-line`), matching Helix and the cheatsheet.
 - Fixed `f`, `F`, `t`, `T`, `Alt+.`, and `Alt+,` destroying existing selections or leaving stray 1-character selections when the target character is not found or canceled; routed them through the `helix_jump` `get-key` minor mode (`__fish_helix_prepare_jump`, `__fish_helix_execute_jump`, `__fish_helix_repeat_jump`) with repeat count support (`2fx`), direction-reversed `Alt+,` repeats, and regex/UTF-8 character matching.
 - Fixed `gl`, `end`, and `f`/`t`+`<Enter>` triggering Fish's `end-of-line` autosuggestion acceptance and mutating the buffer by using [`__fish_helix_goto_line_end`](functions/__fish_helix_goto_line_end.fish) directly via `commandline -C`.
 - Fixed multiline and sub-line indentation selection bounds in [`__fish_helix_indent`](functions/__fish_helix_indent.fish) and [`__fish_helix_unindent`](functions/__fish_helix_indent.fish) by converting exclusive `--selection-end` offsets to inclusive bounds, shifting mid-line selection starts on indent, replacing `forward-char` loops with `commandline -C`, and clamping empty-buffer and line-start unindent cursors accurately.

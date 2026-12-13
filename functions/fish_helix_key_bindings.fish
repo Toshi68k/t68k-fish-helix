@@ -111,7 +111,7 @@ function fish_helix_key_bindings --description 'Helix-like modal key bindings fo
     # --- Normal Mode: Insert Transitions ---
     bind --preset -M default -m insert i __fish_helix_insert_before
     bind --preset -M default -m insert a __fish_helix_insert_after
-    bind --preset -M default -m insert I 'set -g __fish_helix_count; set fish_bind_mode insert' end-selection beginning-of-line repaint-mode
+    bind --preset -M default -m insert I 'set -g __fish_helix_count; set fish_bind_mode insert' end-selection __fish_helix_goto_first_nonwhitespace
     bind --preset -M default -m insert A 'set -g fish_cursor_end_mode exclusive; set -g __fish_helix_count; set fish_bind_mode insert' end-selection end-of-line repaint-mode
     bind --preset -M default -m insert o 'set -g fish_cursor_end_mode exclusive; set -g __fish_helix_count; set fish_bind_mode insert' end-selection insert-line-under repaint-mode
     bind --preset -M default -m insert O 'set -g fish_cursor_end_mode exclusive; set -g __fish_helix_count; set fish_bind_mode insert' end-selection insert-line-over repaint-mode
@@ -372,7 +372,7 @@ function fish_helix_key_bindings --description 'Helix-like modal key bindings fo
     # Insert mode transitions from visual mode (Helix: i/a/I/A/o/O collapse selection and enter insert)
     bind --preset -M visual -m insert i __fish_helix_insert_before
     bind --preset -M visual -m insert a __fish_helix_insert_after
-    bind --preset -M visual -m insert I 'set -g __fish_helix_count; set fish_bind_mode insert' end-selection beginning-of-line repaint-mode
+    bind --preset -M visual -m insert I 'set -g __fish_helix_count; set fish_bind_mode insert' end-selection __fish_helix_goto_first_nonwhitespace
     bind --preset -M visual -m insert A 'set -g fish_cursor_end_mode exclusive; set -g __fish_helix_count; set fish_bind_mode insert' end-selection end-of-line repaint-mode
     bind --preset -M visual -m insert o 'set -g fish_cursor_end_mode exclusive; set -g __fish_helix_count; set fish_bind_mode insert' end-selection insert-line-under repaint-mode
     bind --preset -M visual -m insert O 'set -g fish_cursor_end_mode exclusive; set -g __fish_helix_count; set fish_bind_mode insert' end-selection insert-line-over repaint-mode

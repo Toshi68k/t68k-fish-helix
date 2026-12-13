@@ -151,7 +151,8 @@ assert_contains "$bind_a" "-m insert" "a transitions mode to insert"
 assert_contains "$bind_a" "__fish_helix_insert_after" "a uses __fish_helix_insert_after"
 
 set -l bind_I (bind -M default I | string trim)
-assert_contains "$bind_I" "beginning-of-line" "I inserts at beginning of line"
+assert_contains "$bind_I" "__fish_helix_goto_first_nonwhitespace" "I inserts at first non-whitespace character"
+assert_contains "$bind_I" "-m insert" "I transitions mode to insert"
 assert_contains "$bind_I" "end-selection" "I collapses active selection"
 
 set -l bind_A (bind -M default A | string trim)
@@ -178,7 +179,7 @@ assert_contains "$bind_vis_A" "exclusive" "Visual A sets cursor end mode exclusi
 assert_contains "$bind_vis_A" "end-selection" "Visual A collapses selection"
 
 set -l bind_vis_I (bind -M visual I | string trim)
-assert_contains "$bind_vis_I" "beginning-of-line" "Visual I moves to beginning of line"
+assert_contains "$bind_vis_I" "__fish_helix_goto_first_nonwhitespace" "Visual I moves to first non-whitespace character"
 assert_contains "$bind_vis_I" "-m insert" "Visual I enters insert mode"
 assert_contains "$bind_vis_I" "end-selection" "Visual I collapses selection"
 
@@ -4005,6 +4006,109 @@ print(buf.decode("utf-8", errors="replace").replace("\r\n", "\n"))
     end
 else
     echo "  SKIP: python3 not available for Indent/GotoEnd/Jump PTY tests"
+end
+
+echo "--- Testing I (insert_at_line_start) PTY Behavior ---"
+if type -q python3
+    set -l pty_I_out (env PLUGIN_DIR="$plugin_dir" TERM=dumb python3 -c '
+import fcntl, os, pty, select, subprocess, termios, time
+
+plugin_dir = os.environ.get("PLUGIN_DIR")
+
+state_hook = r"""
+function fish_prompt; echo -n "P> "; end
+function fish_greeting; end
+for m in insert default visual
+    bind -M $m ctrl-g '\''printf "\\nINS_I BUF=[%s] SEL=[%s] POS=[%s] MODE=[%s]\\n" "$(string join "\\\\n" -- (commandline -b))" "$(string join "\\\\n" -- (commandline -s))" "$(commandline -C)" "$fish_bind_mode"'\''
+end
+"""
+
+init_cmd = f"""
+set -p fish_function_path {plugin_dir}/functions
+fish_helix_key_bindings
+{state_hook}
+"""
+
+master, slave = pty.openpty()
+def setup_pty():
+    os.setsid()
+    fcntl.ioctl(slave, termios.TIOCSCTTY, 0)
+
+proc = subprocess.Popen(
+    ["fish", "--no-config", "-i", "--init-command", init_cmd],
+    stdin=slave, stdout=slave, stderr=slave,
+    preexec_fn=setup_pty, close_fds=True,
+)
+os.close(slave)
+
+buf = b""
+def drain(timeout=0.12):
+    global buf
+    end = time.time() + timeout
+    while time.time() < end:
+        r, _, _ = select.select([master], [], [], 0.02)
+        if r:
+            try:
+                chunk = os.read(master, 4096)
+                if not chunk:
+                    break
+                buf += chunk
+            except OSError:
+                break
+
+def wait_for(needle, timeout=4.0):
+    end = time.time() + timeout
+    while time.time() < end:
+        drain(0.04)
+        if needle in buf:
+            return True
+    return False
+
+wait_for(b"P> ")
+
+def send(data, pause=0.06):
+    os.write(master, data)
+    drain(pause)
+
+steps = [
+    # 1: default mode I on indented line inserts at first non-whitespace
+    (b"  echo hello", 0.05), (b"\x1b", 0.08), (b"I", 0.05), (b"X", 0.05), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 2: default mode I with active selection collapses selection and inserts at first non-whitespace
+    (b"  echo hello", 0.05), (b"\x1b", 0.08), (b"gh", 0.04), (b"w", 0.05), (b"I", 0.05), (b"X", 0.05), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 3: default mode I on unindented line inserts at col 0
+    (b"echo hello", 0.05), (b"\x1b", 0.08), (b"I", 0.05), (b"X", 0.05), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 4: visual mode I collapses selection and inserts at first non-whitespace
+    (b"  echo hello", 0.05), (b"\x1b", 0.08), (b"v", 0.04), (b"gh", 0.04), (b"I", 0.05), (b"X", 0.05), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 5: default mode I on whitespace-only line inserts after leading whitespace
+    (b"    ", 0.05), (b"\x1b", 0.08), (b"gh", 0.04), (b"I", 0.05), (b"X", 0.05), (b"\x07", 0.08), (b"\x03", 0.06),
+]
+
+for data, pause in steps:
+    send(data, pause)
+
+send(b"exit\n", 0.15)
+drain(0.2)
+os.close(master)
+try:
+    proc.wait(timeout=2)
+except subprocess.TimeoutExpired:
+    proc.kill()
+    proc.wait()
+
+print(buf.decode("utf-8", errors="replace").replace("\r\n", "\n"))
+' 2>&1 | string collect)
+
+    set -l ins_i_states (string match -r -a 'INS_I BUF=\[.*\] MODE=\[[a-z_]*\]' -- "$pty_I_out")
+    assert_equal (count $ins_i_states) "5" "PTY I (insert_at_line_start): Captured all 5 checkpoints"
+    if test (count $ins_i_states) -ge 5
+        assert_equal "$ins_i_states[1]" 'INS_I BUF=[  Xecho hello] SEL=[] POS=[3] MODE=[insert]' "PTY: default I on indented line inserts at first non-whitespace"
+        assert_equal "$ins_i_states[2]" 'INS_I BUF=[  Xecho hello] SEL=[] POS=[3] MODE=[insert]' "PTY: default I with selection collapses selection and inserts at first non-whitespace"
+        assert_equal "$ins_i_states[3]" 'INS_I BUF=[Xecho hello] SEL=[] POS=[1] MODE=[insert]' "PTY: default I on unindented line inserts at col 0"
+        assert_equal "$ins_i_states[4]" 'INS_I BUF=[  Xecho hello] SEL=[] POS=[3] MODE=[insert]' "PTY: visual I collapses selection and inserts at first non-whitespace"
+        assert_equal "$ins_i_states[5]" 'INS_I BUF=[    X] SEL=[] POS=[5] MODE=[insert]' "PTY: default I on whitespace-only line inserts after leading whitespace"
+    end
+else
+    echo "  SKIP: python3 not available for I PTY tests"
 end
 
 
