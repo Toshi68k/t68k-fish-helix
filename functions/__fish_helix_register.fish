@@ -158,32 +158,45 @@ function __fish_helix_show_registers --description 'Helix: display active regist
         "$c_title Helix Registers$c_reset" \
         "$c_dim================================================================================$c_reset"
 
+    function __fish_helix_reg_line --no-scope-shadowing --argument-names key label val
+        if test -n "$val"
+            set -l preview (string replace -a \n ' ' -- "$val" | string sub -l 60)
+            set -a lines "  $c_key$key$c_reset $c_label$label$c_reset: $c_val$preview$c_reset"
+        end
+    end
+
     # Special registers
-    if set -q __fish_helix_reg_default; and test -n "$__fish_helix_reg_default"
-        set -l preview (string replace -a \n ' ' -- "$__fish_helix_reg_default" | string sub -l 60)
-        set -a lines "  $c_key\"$c_reset $c_label(default)  $c_reset: $c_val$preview$c_reset"
+    if set -q __fish_helix_reg_default
+        __fish_helix_reg_line '"' "(default)  " "$__fish_helix_reg_default"
     end
 
     set -l clip (fish_clipboard_paste 2>/dev/null | string collect)
-    if test -n "$clip"
-        set -l preview (string replace -a \n ' ' -- "$clip" | string sub -l 60)
-        set -a lines "  $c_key+$c_reset $c_label(clipboard)$c_reset: $c_val$preview$c_reset"
+    __fish_helix_reg_line '+' "(clipboard)" "$clip"
+
+    set -l primary (__fish_helix_get_register '*' 2>/dev/null | string collect)
+    __fish_helix_reg_line '*' "(primary)  " "$primary"
+
+    if set -q __fish_helix_reg_slash
+        __fish_helix_reg_line '/' "(search)   " "$__fish_helix_reg_slash"
     end
 
     if test (count $history) -gt 0
-        set -l preview (string replace -a \n ' ' -- "$history[1]" | string sub -l 60)
-        set -a lines "  $c_key:$c_reset $c_label(last cmd) $c_reset: $c_val$preview$c_reset"
+        __fish_helix_reg_line ':' "(last cmd) " "$history[1]"
     end
+
+    set -l cur_buf "$(commandline -b 2>/dev/null)"
+    __fish_helix_reg_line '%' "(buffer)   " "$cur_buf"
 
     # Named registers
     set -l all_named a b c d e f g h i j k l m n o p q r s t u v w x y z 0 1 2 3 4 5 6 7 8 9
     for r in $all_named
         set -l var "__fish_helix_reg_$r"
-        if set -q $var; and test -n "$$var"
-            set -l preview (string replace -a \n ' ' -- "$$var" | string sub -l 60)
-            set -a lines "  $c_key$r$c_reset $c_label(named)    $c_reset: $c_val$preview$c_reset"
+        if set -q $var
+            __fish_helix_reg_line "$r" "(named)    " "$$var"
         end
     end
+
+    functions -e __fish_helix_reg_line
 
     set -a lines "$c_dim================================================================================$c_reset" ""
     printf '%s\n' $lines | $pager
