@@ -27,6 +27,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Fixed `_t68k_fish_helix_uninstall` (`conf.d/t68k_fish_helix.fish`) to erase all global and universal `__fish_helix_*` and `fish_helix_*` state/configuration variables (including dynamic register variables) on uninstall.
 - Fixed `I` (`insert_at_line_start`) in both Normal (`default`) and Select (`visual`) modes to move to the first non-whitespace character via `__fish_helix_goto_first_nonwhitespace` instead of column 0 (`beginning-of-line`), matching Helix and the cheatsheet.
 - Fixed `f`, `F`, `t`, `T`, `Alt+.`, and `Alt+,` destroying existing selections or leaving stray 1-character selections when the target character is not found or canceled; routed them through the `helix_jump` `get-key` minor mode (`__fish_helix_prepare_jump`, `__fish_helix_execute_jump`, `__fish_helix_repeat_jump`) with repeat count support (`2fx`), direction-reversed `Alt+,` repeats, and regex/UTF-8 character matching.
 - Fixed `gl`, `end`, and `f`/`t`+`<Enter>` triggering Fish's `end-of-line` autosuggestion acceptance and mutating the buffer by using [`__fish_helix_goto_line_end`](functions/__fish_helix_goto_line_end.fish) directly via `commandline -C`.

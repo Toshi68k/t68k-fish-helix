@@ -1980,6 +1980,32 @@ set -l test_uninstall_erase (fish --no-config -c "
 " 2>&1 | tail -n 1 | string trim)
 assert_equal "$test_uninstall_erase" "0" "_t68k_fish_helix_uninstall erases fish_mode_prompt if none existed originally"
 
+set -l test_uninstall_vars (fish --no-config -c "
+    source $plugin_dir/conf.d/t68k_fish_helix.fish
+    set -g __fish_helix_count 3
+    set -g __fish_helix_prev_mode default
+    set -g __fish_helix_last_jump_kind f
+    set -g __fish_helix_reg_default 'hello'
+    set -g __fish_helix_reg_a 'world'
+    set -g fish_helix_mode_prompt_format '[%s]'
+    _t68k_fish_helix_uninstall
+    set -l remaining (set -n | string match -r '^(?:__)?fish_helix_.*')
+    echo (count \$remaining)
+" 2>&1 | tail -n 1 | string trim)
+assert_equal "$test_uninstall_vars" "0" "_t68k_fish_helix_uninstall erases all global __fish_helix_* and fish_helix_* variables"
+
+set -l tmp_xdg (mktemp -d)
+set -l test_uninstall_universal_vars (env XDG_CONFIG_HOME="$tmp_xdg" fish --no-config -c "
+    set -U fish_helix_show_mode_prompt true
+    set -U fish_helix_atuin false
+    source $plugin_dir/conf.d/t68k_fish_helix.fish
+    _t68k_fish_helix_uninstall
+    set -l remaining (set -n | string match -r '^(?:__)?fish_helix_.*')
+    echo (count \$remaining)
+" 2>&1 | tail -n 1 | string trim)
+rm -rf "$tmp_xdg"
+assert_equal "$test_uninstall_universal_vars" "0" "_t68k_fish_helix_uninstall erases universal fish_helix_* variables"
+
 # 5. __fish_helix_show_registers does not interpret escape sequences in register values
 set -l test_show_reg_escape (fish --no-config -c "
     source $plugin_dir/functions/__fish_helix_register.fish

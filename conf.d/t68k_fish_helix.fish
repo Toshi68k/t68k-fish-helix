@@ -68,6 +68,10 @@ function _t68k_fish_helix_uninstall --on-event t68k_fish_helix_uninstall
     else
         functions -e fish_mode_prompt
     end
+    for var in (set -n | string match -r '^(?:__)?fish_helix_.*')
+        set -qg $var; and set -eg $var
+        set -qU $var; and set -eU $var
+    end
     functions -e t68k_fish_helix_enable
     functions -e t68k_fish_helix_disable
     functions -e _t68k_fish_helix_uninstall
