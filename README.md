@@ -130,6 +130,8 @@ Actions execute immediately on whatever is currently selected:
 | `` ` ``        | Switch selection to lowercase (`downcase-selection`)                                                |
 | `Alt+` `` ` `` | Switch selection to uppercase (`upcase-selection`)                                                  |
 | `>` / `<`      | Indent / Unindent line or selection by 4 spaces                                                     |
+| `Ctrl-a`       | Increment integer under/after cursor (supports count prefixes)                                      |
+| `Ctrl-x`       | Decrement integer under/after cursor (supports count prefixes)                                      |
 | `u`            | Undo (`undo`)                                                                                       |
 | `U`            | Redo (`redo`)                                                                                       |
 | `#`            | Toggle comment on current command line                                                              |
@@ -195,6 +197,7 @@ Actions execute immediately on whatever is currently selected:
 | `ge` | Move to end of buffer / last line                 |
 | `gt` | Jump to beginning of buffer                       |
 | `gb` | Jump to end of buffer                             |
+| `gm` | Jump to matching bracket or quote (alias for `mm`) |
 | `gp` | Cycle through previous paste history (`yank-pop`) |
 
 ---
@@ -413,6 +416,7 @@ t68k-fish-helix/
 │   ├── __fish_helix_goto_first_nonwhitespace.fish     # Jump to first non-whitespace ('gs')
 │   ├── __fish_helix_goto_line_end.fish                # Move to line end without accepting autosuggestions ('gl', 'End')
 │   ├── __fish_helix_history.fish                      # History search & Atuin integration ('/', '?', 'Ctrl-r', 'Up')
+│   ├── __fish_helix_increment.fish                    # Integer increment / decrement ('Ctrl-a', 'Ctrl-x')
 │   ├── __fish_helix_indent.fish                       # Line indent / unindent ('>', '<')
 │   ├── __fish_helix_insert.fish                       # Selection-collapsing insert transitions ('i', 'a')
 │   ├── __fish_helix_join_lines.fish                   # Line joining ('J', 'Alt-J')

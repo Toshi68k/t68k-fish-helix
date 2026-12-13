@@ -381,9 +381,9 @@ function fish_helix_key_bindings --description 'Helix-like modal key bindings fo
     bind --preset -M visual -m insert O 'set -g fish_cursor_end_mode exclusive; set -g __fish_helix_count; set fish_bind_mode insert' end-selection insert-line-over repaint-mode
 
     # Actions on selection
-    bind --preset -M visual -m default d '__fish_helix_delete # kill-selection'
+    bind --preset -M visual -m default d __fish_helix_delete
     bind --preset -M visual \ed '__fish_helix_delete_noyank; set fish_bind_mode default'
-    bind --preset -M visual -m insert c '__fish_helix_change # kill-selection'
+    bind --preset -M visual -m insert c __fish_helix_change
     bind --preset -M visual \ec '__fish_helix_change_noyank; set fish_bind_mode insert'
     bind --preset -M visual y __fish_helix_yank
     bind --preset -M visual p __fish_helix_paste_after
