@@ -151,6 +151,9 @@ Actions execute immediately on whatever is currently selected:
 - `"0` – `"9`: Numbered registers
 - `"+` / `"*`: System clipboard register (copies to / pastes from OS clipboard)
 - `"_`: Black hole register (deletions and changes do not overwrite default register or kill-ring)
+- `"/`: Last search pattern
+- `":`: Last executed command from history
+- `"%`: Entire command buffer
 
 **Common Register Workflows:**
 - `"ay` → Yank active selection into named register `a`
@@ -386,8 +389,14 @@ fish tests/test_helix_bindings.fish
 
 ```
 t68k-fish-helix/
+├── .github/
+│   ├── scripts/
+│   │   └── summarize_tests.py                         # GitHub Actions test summary formatter
+│   └── workflows/
+│       └── verify.yml                                 # CI workflow running the Fish test suite
 ├── .gitignore
 ├── CHANGELOG.md                                       # Release & unreleased change history
+├── LICENSE                                            # MIT license
 ├── README.md                                          # Comprehensive documentation & keymap guide
 ├── conf.d/
 │   └── t68k_fish_helix.fish                           # Auto-loader, Tide/Starship auto-detection & lifecycle hooks
@@ -402,10 +411,12 @@ t68k-fish-helix/
 │   ├── __fish_helix_ensure_forward_selection.fish     # Forward selection normalization ('Alt-:')
 │   ├── __fish_helix_extend_to_line_bounds.fish        # Line boundary extension ('X')
 │   ├── __fish_helix_goto_first_nonwhitespace.fish     # Jump to first non-whitespace ('gs')
+│   ├── __fish_helix_goto_line_end.fish                # Move to line end without accepting autosuggestions ('gl', 'End')
 │   ├── __fish_helix_history.fish                      # History search & Atuin integration ('/', '?', 'Ctrl-r', 'Up')
 │   ├── __fish_helix_indent.fish                       # Line indent / unindent ('>', '<')
 │   ├── __fish_helix_insert.fish                       # Selection-collapsing insert transitions ('i', 'a')
 │   ├── __fish_helix_join_lines.fish                   # Line joining ('J', 'Alt-J')
+│   ├── __fish_helix_jump.fish                         # Character jump motions & repeat ('f', 't', 'F', 'T', 'Alt+.', 'Alt+,')
 │   ├── __fish_helix_match_bracket.fish                # Matching bracket or quote jump ('mm', 'gm')
 │   ├── __fish_helix_motions.fish                      # Word/char motions in Normal & Visual modes
 │   ├── __fish_helix_paste.fish                        # Register-aware paste ('p', 'P')

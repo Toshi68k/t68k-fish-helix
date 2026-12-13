@@ -23,15 +23,23 @@ $c_sec MODES$c_reset
   $c_key a$c_desc            Insert after cursor (append)$c_reset
   $c_key I$c_desc            Insert at first non-whitespace character on line$c_reset
   $c_key A$c_desc            Insert at end of line$c_reset
+  $c_key o, O$c_desc         Open new line below / above and enter insert mode$c_reset
   $c_key c$c_desc            Change selection (delete selection and enter insert mode)$c_reset
   $c_key v, Esc$c_desc       Toggle Normal/Select mode (keeps selection; ; collapses)$c_reset
   $c_key r<char>$c_desc      Replace character under cursor or entire selection$c_reset
+  $c_key Enter$c_desc        Execute command line$c_reset
+  $c_key Ctrl-c$c_desc       Clear command line / cancel$c_reset
 
 $c_sec MOTIONS / SELECTIONS$c_reset
   $c_key h, j, k, l$c_desc   Move left, down, up, right$c_reset
-  $c_key w / W$c_desc        Select next word / BIGWORD end$c_reset
+  $c_key w / W$c_desc        Select next word / BIGWORD start$c_reset
   $c_key b / B$c_desc        Select previous word / BIGWORD start$c_reset
   $c_key e / E$c_desc        Select to next word / BIGWORD end$c_reset
+  $c_key f / t <ch>$c_desc   Jump forward to / till <char>$c_reset
+  $c_key F / T <ch>$c_desc   Jump backward to / till <char>$c_reset
+  $c_key f/t/F/T<CR>$c_desc  Jump to end (f/t) or start (F/T) of line$c_reset
+  $c_key Alt+. / ,$c_desc    Repeat last jump motion forward / reverse$c_reset
+  $c_key 1-9, 0$c_desc       Numeric count prefix for repeat motions (e.g. 3w, 2x)$c_reset
   $c_key x$c_desc            Select current line (expand selection line by line)$c_reset
   $c_key X$c_desc            Extend selection to whole line$c_reset
   $c_key Alt+x (\ex)$c_desc  Shrink selection to line bounds$c_reset
@@ -62,7 +70,8 @@ $c_sec MATCH & SURROUND (m)$c_reset
   $c_key mr<old><new>$c_desc Replace surround delimiter <old> with <new>$c_reset
 
 $c_sec EDITING & CLIPBOARD / REGISTERS$c_reset
-  $c_key \"<reg>$c_desc       Select register (\"a-\"z, \"0-\"9, \"+, \"*, \"_, \"\")$c_reset
+  $c_key \"<reg>$c_desc       Select register (\"a-\"z, \"0-\"9, \"+, \"*, \"_, \"\", \"/, \":, \"%)$c_reset
+  $c_key \"/, \":, \"%$c_desc    Special registers: last search / last command / full buffer$c_reset
   $c_key <space>\"$c_desc     Display non-empty register contents$c_reset
   $c_key d, Alt+d$c_desc     Delete selection (d yanks, Alt+d does not yank)$c_reset
   $c_key c, Alt+c$c_desc     Change selection (c yanks, Alt+c does not yank)$c_reset
@@ -80,6 +89,7 @@ $c_sec EDITING & CLIPBOARD / REGISTERS$c_reset
   $c_key <space>R$c_desc     Replace selection with system clipboard contents$c_reset
   $c_key <space>e$c_desc     Open external editor (\$EDITOR)$c_reset
   $c_key Ctrl-x Ctrl-e$c_desc Open external editor (\$EDITOR)$c_reset
+  $c_key <space>f$c_desc     Search completions and files$c_reset
   $c_key <space>c, #$c_desc  Toggle line comment$c_reset
   $c_key <space>? / h$c_desc Show this cheatsheet$c_reset
 
