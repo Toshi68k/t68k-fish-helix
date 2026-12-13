@@ -4122,6 +4122,29 @@ else
     echo "  SKIP: python3 not available for I PTY tests"
 end
 
+# ==============================================================================
+# --- Testing Special Registers in __fish_helix_show_registers ---
+# ==============================================================================
+echo
+echo "--- Testing Special Registers in __fish_helix_show_registers ---"
+
+set -l test_show_special_regs (fish -i --no-config -c "
+    source $plugin_dir/functions/fish_helix_key_bindings.fish
+    function fish_clipboard_paste; printf 'clip_val'; end
+    function __fish_helix_get_register --argument-names reg
+        if test \"\$reg\" = '*'
+            printf 'primary_val'
+            return
+        end
+    end
+    __fish_helix_set_register '/' 'search_pat'
+    commandline -r -- 'current_buf_cmd'
+    __fish_helix_show_registers
+" 2>&1 | string replace -r -a '\e(\[[0-9;]*[A-Za-z]|\(B)' '')
+assert_contains "$test_show_special_regs" "* (primary)  : primary_val" "__fish_helix_show_registers displays primary selection (*) register"
+assert_contains "$test_show_special_regs" "/ (search)   : search_pat" "__fish_helix_show_registers displays search (/) register"
+assert_contains "$test_show_special_regs" "% (buffer)   : current_buf_cmd" "__fish_helix_show_registers displays buffer (%) register"
+
 
 echo
 echo "================================================="
