@@ -187,6 +187,10 @@ function fish_helix_key_bindings --description 'Helix-like modal key bindings fo
     bind --preset -M default \> __fish_helix_indent
     bind --preset -M default \< __fish_helix_unindent
 
+    # Increment / Decrement integer
+    bind --preset -M default ctrl-a '__fish_helix_increment 1'
+    bind --preset -M default ctrl-x '__fish_helix_increment -1'
+
     # Undo / Redo (u = undo, U = redo in Helix)
     bind --preset -M default u 'set -g __fish_helix_count' undo
     bind --preset -M default U 'set -g __fish_helix_count' redo
@@ -218,8 +222,7 @@ function fish_helix_key_bindings --description 'Helix-like modal key bindings fo
     bind --preset -M default ' ',h 'set -g __fish_helix_count; __fish_helix_cheatsheet'
     bind --preset -M default ' ',\" 'set -g __fish_helix_count; __fish_helix_show_registers'
 
-    # External editor readline compatibility
-    bind --preset -M default ctrl-x,ctrl-e 'set -g __fish_helix_count; edit_command_buffer'
+    # External editor readline compatibility (insert mode; <space>e in default/visual)
     bind --preset -M insert ctrl-x,ctrl-e edit_command_buffer
 
     # --- Search / History ---
@@ -395,6 +398,9 @@ function fish_helix_key_bindings --description 'Helix-like modal key bindings fo
     bind --preset -M visual \> __fish_helix_indent
     bind --preset -M visual \< __fish_helix_unindent
 
+    bind --preset -M visual ctrl-a '__fish_helix_increment 1'
+    bind --preset -M visual ctrl-x '__fish_helix_increment -1'
+
     bind --preset -M visual u 'set -g __fish_helix_count' undo
     bind --preset -M visual U 'set -g __fish_helix_count' redo
 
@@ -411,7 +417,6 @@ function fish_helix_key_bindings --description 'Helix-like modal key bindings fo
     bind --preset -M visual ' ',P "__fish_helix_paste_before '+'"
     bind --preset -M visual ' ',R __fish_helix_replace_with_clipboard
     bind --preset -M visual ' ',e 'set -g __fish_helix_count; edit_command_buffer'
-    bind --preset -M visual ctrl-x,ctrl-e 'set -g __fish_helix_count; edit_command_buffer'
     bind --preset -M visual ' ',\? 'set -g __fish_helix_count; __fish_helix_cheatsheet'
     bind --preset -M visual ' ',h 'set -g __fish_helix_count; __fish_helix_cheatsheet'
     bind --preset -M visual ' ',\" 'set -g __fish_helix_count; __fish_helix_show_registers'
