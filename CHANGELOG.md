@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- New `__fish_helix_increment` helper (`functions/__fish_helix_increment.fish`) bound to `Ctrl-a` (increment) and `Ctrl-x` (decrement) in Normal (`default`) and Select (`visual`) modes with repeat count support, scoping `Ctrl-x Ctrl-e` to `insert` mode so `Ctrl-x` executes immediately (`<space>e` remains available in Normal and Select modes).
 - Extracted `functions/__fish_helix_motions.fish` and `functions/__fish_helix_history.fish` so every Helix helper lives in a single modular file under `functions/`.
 - New `__fish_helix_case` helper (`functions/__fish_helix_case.fish`) for selection-aware `~`, `` ` ``, and ``Alt+` `` case conversions in Normal and Visual modes.
 - New `__fish_helix_match_bracket` helper (`functions/__fish_helix_match_bracket.fish`) supporting `<>` and quote pairs (`"`, `'`, `` ` ``) for `mm` and `gm` in addition to `jump-to-matching-bracket`.

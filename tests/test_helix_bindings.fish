@@ -604,8 +604,11 @@ assert_contains "$bind_sp_e_def" "edit_command_buffer" "<space>e in normal mode 
 set -l bind_sp_e_vis (bind -M visual ' ',e | string trim)
 assert_contains "$bind_sp_e_vis" "edit_command_buffer" "<space>e in visual mode opens external editor"
 
-set -l bind_cx_ce_def (bind -M default ctrl-x,ctrl-e | string trim)
-assert_contains "$bind_cx_ce_def" "edit_command_buffer" "ctrl-x ctrl-e in normal mode opens external editor"
+set -l bind_ca_def (bind -M default ctrl-a | string trim)
+assert_contains "$bind_ca_def" "__fish_helix_increment 1" "ctrl-a in normal mode increments integer"
+
+set -l bind_cx_def (bind -M default ctrl-x | string trim)
+assert_contains "$bind_cx_def" "__fish_helix_increment -1" "ctrl-x in normal mode decrements integer"
 
 set -l bind_cx_ce_ins (bind -M insert ctrl-x,ctrl-e | string trim)
 assert_contains "$bind_cx_ce_ins" "edit_command_buffer" "ctrl-x ctrl-e in insert mode opens external editor"
@@ -4144,6 +4147,129 @@ set -l test_show_special_regs (fish -i --no-config -c "
 assert_contains "$test_show_special_regs" "* (primary)  : primary_val" "__fish_helix_show_registers displays primary selection (*) register"
 assert_contains "$test_show_special_regs" "/ (search)   : search_pat" "__fish_helix_show_registers displays search (/) register"
 assert_contains "$test_show_special_regs" "% (buffer)   : current_buf_cmd" "__fish_helix_show_registers displays buffer (%) register"
+
+# ==============================================================================
+# --- Testing Integer Increment / Decrement (Ctrl-a / Ctrl-x) ---
+# ==============================================================================
+echo
+echo "--- Testing Integer Increment / Decrement (Ctrl-a / Ctrl-x) ---"
+
+set -l bind_ca_vis (bind -M visual ctrl-a | string trim)
+assert_contains "$bind_ca_vis" "__fish_helix_increment 1" "ctrl-a in visual mode increments integer"
+
+set -l bind_cx_vis (bind -M visual ctrl-x | string trim)
+assert_contains "$bind_cx_vis" "__fish_helix_increment -1" "ctrl-x in visual mode decrements integer"
+
+if type -q python3
+    set -l pty_inc_out (env PLUGIN_DIR="$plugin_dir" TERM=dumb python3 -c '
+import fcntl, os, pty, select, subprocess, termios, time
+
+plugin_dir = os.environ.get("PLUGIN_DIR")
+
+state_hook = r"""
+function fish_prompt; echo -n "P> "; end
+function fish_greeting; end
+for m in insert default visual
+    bind -M $m ctrl-g '\''printf "\\nINC BUF=[%s] SEL=[%s] POS=[%s] MODE=[%s]\\n" "$(string join "\\\\n" -- (commandline -b))" "$(string join "\\\\n" -- (commandline -s))" "$(commandline -C)" "$fish_bind_mode"'\''
+end
+"""
+
+init_cmd = f"""
+set -p fish_function_path {plugin_dir}/functions
+fish_helix_key_bindings
+{state_hook}
+"""
+
+master, slave = pty.openpty()
+def setup_pty():
+    os.setsid()
+    fcntl.ioctl(slave, termios.TIOCSCTTY, 0)
+
+proc = subprocess.Popen(
+    ["fish", "--no-config", "-i", "--init-command", init_cmd],
+    stdin=slave, stdout=slave, stderr=slave,
+    preexec_fn=setup_pty, close_fds=True,
+)
+os.close(slave)
+
+buf = b""
+def drain(timeout=0.12):
+    global buf
+    end = time.time() + timeout
+    while time.time() < end:
+        r, _, _ = select.select([master], [], [], 0.02)
+        if r:
+            try:
+                chunk = os.read(master, 4096)
+                if not chunk:
+                    break
+                buf += chunk
+            except OSError:
+                break
+
+def wait_for(needle, timeout=4.0):
+    end = time.time() + timeout
+    while time.time() < end:
+        drain(0.04)
+        if needle in buf:
+            return True
+    return False
+
+def send(data, pause=0.05):
+    os.write(master, data)
+    time.sleep(pause)
+    drain(0.04)
+
+if not wait_for(b"P> "):
+    os.close(master)
+    proc.kill()
+    proc.wait()
+    raise SystemExit("PTY INC prompt timeout")
+buf = b""
+
+steps = [
+    # 1: Ctrl-a from start of line finds 8080 and increments to 8081 (cursor on last digit 1)
+    (b"curl localhost:8080", 0.05), (b"\x1b", 0.08), (b"gh", 0.04), (b"\x01", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 2: 5 Ctrl-a on 10 -> 15
+    (b"i", 0.04), (b"sleep 10", 0.05), (b"\x1b", 0.08), (b"5\x01", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 3: Ctrl-x fires immediately and decrements 10 -> 9 (cursor on 9)
+    (b"i", 0.04), (b"sleep 10", 0.05), (b"\x1b", 0.08), (b"\x18", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 4: 3 Ctrl-x on 1 -> -2
+    (b"i", 0.04), (b"val=1", 0.05), (b"\x1b", 0.08), (b"3\x18", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 5: Ctrl-a on negative -5 -> -4
+    (b"i", 0.04), (b"seq -5 5", 0.05), (b"\x1b", 0.08), (b"ghw\x01", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 6: Multiline isolation: Ctrl-a on line 1 with no number does not touch line 2
+    (b"i", 0.04), (b"echo hi\x1b\rport=80", 0.05), (b"\x1b", 0.08), (b"gg\x01", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+]
+
+for data, pause in steps:
+    send(data, pause)
+
+send(b"exit\n", 0.15)
+drain(0.2)
+os.close(master)
+try:
+    proc.wait(timeout=2)
+except subprocess.TimeoutExpired:
+    proc.kill()
+    proc.wait()
+
+print(buf.decode("utf-8", errors="replace").replace("\r\n", "\n"))
+' 2>&1 | string collect)
+
+    set -l inc_states (string match -r -a 'INC BUF=\[[^\]]*\] SEL=\[[^\]]*\] POS=\[[^\]]*\] MODE=\[[^\]]*\]' -- "$pty_inc_out")
+    assert_equal (count $inc_states) "6" "PTY Inc/Dec: Captured all 6 checkpoints"
+    if test (count $inc_states) -ge 6
+        assert_equal "$inc_states[1]" 'INC BUF=[curl localhost:8081] SEL=[] POS=[18] MODE=[default]' "PTY: Ctrl-a finds integer forward on line and increments 8080 -> 8081"
+        assert_equal "$inc_states[2]" 'INC BUF=[sleep 15] SEL=[] POS=[7] MODE=[default]' "PTY: 5 Ctrl-a increments 10 -> 15"
+        assert_equal "$inc_states[3]" 'INC BUF=[sleep 9] SEL=[] POS=[6] MODE=[default]' "PTY: Ctrl-x fires immediately and decrements 10 -> 9"
+        assert_equal "$inc_states[4]" 'INC BUF=[val=-2] SEL=[] POS=[5] MODE=[default]' "PTY: 3 Ctrl-x decrements 1 -> -2"
+        assert_equal "$inc_states[5]" 'INC BUF=[seq -4 5] SEL=[] POS=[5] MODE=[default]' "PTY: Ctrl-a increments negative -5 -> -4"
+        assert_equal "$inc_states[6]" 'INC BUF=[echo hi\nport=80] SEL=[] POS=[0] MODE=[default]' "PTY: Ctrl-a on line without number does not cross newline"
+    end
+else
+    echo "  SKIP: python3 not available for Ctrl-a / Ctrl-x PTY tests"
+end
 
 
 echo
