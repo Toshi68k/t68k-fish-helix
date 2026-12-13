@@ -2483,6 +2483,7 @@ end
 
 init_cmd = f"""
 set -p fish_function_path {plugin_dir}/functions
+set -g fish_escape_delay_ms 20
 fish_helix_key_bindings
 {state_hook}
 """
@@ -2706,6 +2707,7 @@ end
 
 init_cmd = f"""
 set -p fish_function_path {plugin_dir}/functions
+set -g fish_escape_delay_ms 20
 fish_helix_key_bindings
 {state_hook}
 """
@@ -2826,6 +2828,7 @@ end
 
 init_cmd = f"""
 set -p fish_function_path {plugin_dir}/functions
+set -g fish_escape_delay_ms 20
 fish_helix_key_bindings
 {state_hook}
 """
@@ -2970,6 +2973,7 @@ end
 
 init_cmd = f"""
 set -p fish_function_path {plugin_dir}/functions
+set -g fish_escape_delay_ms 20
 fish_helix_key_bindings
 {state_hook}
 """
@@ -3152,6 +3156,7 @@ end
 
 init_cmd = f"""
 set -p fish_function_path {plugin_dir}/functions
+set -g fish_escape_delay_ms 20
 fish_helix_key_bindings
 {state_hook}
 """
@@ -3280,6 +3285,7 @@ end
 
 init_cmd = f"""
 set -p fish_function_path {plugin_dir}/functions
+set -g fish_escape_delay_ms 20
 fish_helix_key_bindings
 {state_hook}
 """
@@ -3464,6 +3470,7 @@ end
 
 init_cmd = f"""
 set -p fish_function_path {plugin_dir}/functions
+set -g fish_escape_delay_ms 20
 fish_helix_key_bindings
 {state_hook}
 """
@@ -3607,6 +3614,7 @@ end
 
 init_cmd = f"""
 set -p fish_function_path {plugin_dir}/functions
+set -g fish_escape_delay_ms 20
 fish_helix_key_bindings
 {state_hook}
 """
@@ -3870,6 +3878,7 @@ end
 
 init_cmd = f"""
 set -p fish_function_path {plugin_dir}/functions
+set -g fish_escape_delay_ms 20
 fish_helix_key_bindings
 {state_hook}
 """
@@ -4025,6 +4034,7 @@ end
 
 init_cmd = f"""
 set -p fish_function_path {plugin_dir}/functions
+set -g fish_escape_delay_ms 20
 fish_helix_key_bindings
 {state_hook}
 """
@@ -4068,19 +4078,20 @@ wait_for(b"P> ")
 
 def send(data, pause=0.06):
     os.write(master, data)
-    drain(pause)
+    time.sleep(pause)
+    drain(0.04)
 
 steps = [
     # 1: default mode I on indented line inserts at first non-whitespace
-    (b"  echo hello", 0.05), (b"\x1b", 0.08), (b"I", 0.05), (b"X", 0.05), (b"\x07", 0.08), (b"\x03", 0.06),
+    (b"  echo hello", 0.05), (b"\x1b", 0.15), (b"I", 0.05), (b"X", 0.05), (b"\x07", 0.08), (b"\x03", 0.06),
     # 2: default mode I with active selection collapses selection and inserts at first non-whitespace
-    (b"  echo hello", 0.05), (b"\x1b", 0.08), (b"gh", 0.04), (b"w", 0.05), (b"I", 0.05), (b"X", 0.05), (b"\x07", 0.08), (b"\x03", 0.06),
+    (b"  echo hello", 0.05), (b"\x1b", 0.15), (b"gh", 0.04), (b"w", 0.05), (b"I", 0.05), (b"X", 0.05), (b"\x07", 0.08), (b"\x03", 0.06),
     # 3: default mode I on unindented line inserts at col 0
-    (b"echo hello", 0.05), (b"\x1b", 0.08), (b"I", 0.05), (b"X", 0.05), (b"\x07", 0.08), (b"\x03", 0.06),
+    (b"echo hello", 0.05), (b"\x1b", 0.15), (b"I", 0.05), (b"X", 0.05), (b"\x07", 0.08), (b"\x03", 0.06),
     # 4: visual mode I collapses selection and inserts at first non-whitespace
-    (b"  echo hello", 0.05), (b"\x1b", 0.08), (b"v", 0.04), (b"gh", 0.04), (b"I", 0.05), (b"X", 0.05), (b"\x07", 0.08), (b"\x03", 0.06),
+    (b"  echo hello", 0.05), (b"\x1b", 0.15), (b"v", 0.05), (b"gh", 0.05), (b"I", 0.05), (b"X", 0.05), (b"\x07", 0.08), (b"\x03", 0.06),
     # 5: default mode I on whitespace-only line inserts after leading whitespace
-    (b"    ", 0.05), (b"\x1b", 0.08), (b"gh", 0.04), (b"I", 0.05), (b"X", 0.05), (b"\x07", 0.08), (b"\x03", 0.06),
+    (b"    ", 0.05), (b"\x1b", 0.15), (b"gh", 0.04), (b"I", 0.05), (b"X", 0.05), (b"\x07", 0.08), (b"\x03", 0.06),
 ]
 
 for data, pause in steps:
