@@ -278,10 +278,10 @@ end
 echo
 echo "--- Testing Select / Extend Mode (visual) ---"
 set -l bind_vis_d (bind -M visual d | string trim)
-assert_contains "$bind_vis_d" "kill-selection" "d in visual mode kills selection"
+assert_contains "$bind_vis_d" "__fish_helix_delete" "d in visual mode uses __fish_helix_delete"
 
 set -l bind_vis_c (bind -M visual c | string trim)
-assert_contains "$bind_vis_c" "kill-selection" "c in visual mode kills selection and enters insert"
+assert_contains "$bind_vis_c" "__fish_helix_change" "c in visual mode uses __fish_helix_change"
 
 set -l bind_vis_semi (bind -M visual ';' | string trim)
 assert_contains "$bind_vis_semi" "end-selection" "; in visual mode collapses selection"

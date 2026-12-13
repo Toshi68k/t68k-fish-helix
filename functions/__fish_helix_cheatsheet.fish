@@ -84,6 +84,7 @@ $c_sec EDITING & CLIPBOARD / REGISTERS$c_reset
   $c_key `$c_desc            Lowercase selection$c_reset
   $c_key Alt+`$c_desc        Uppercase selection$c_reset
   $c_key u, U$c_desc         Undo / Redo$c_reset
+  $c_key Ctrl-a, Ctrl-x$c_desc Increment / Decrement integer under or after cursor$c_reset
   $c_key <space>y$c_desc     Copy selection to system clipboard$c_reset
   $c_key <space>p / P$c_desc Paste from system clipboard after / before cursor$c_reset
   $c_key <space>R$c_desc     Replace selection with system clipboard contents$c_reset

@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-13
+
 ### Added
 
 - New `__fish_helix_increment` helper (`functions/__fish_helix_increment.fish`) bound to `Ctrl-a` (increment) and `Ctrl-x` (decrement) in Normal (`default`) and Select (`visual`) modes with repeat count support, scoping `Ctrl-x Ctrl-e` to `insert` mode so `Ctrl-x` executes immediately (`<space>e` remains available in Normal and Select modes).
@@ -18,7 +20,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 
 - Updated `__fish_helix_show_registers` (`<space>"`) to also display the primary selection (`*`), search (`/`), and buffer (`%`) registers when non-empty.
-- Eliminated all 42 duplicated inline helper definitions from `functions/fish_helix_key_bindings.fish` (shrinking it from 2,898 lines / ~109 KB to 464 lines / ~29.8 KB) by loading `functions/__fish_helix_*.fish` and `functions/fish_helix_cursor.fish` cleanly via `status current-filename`.
+- Eliminated all 42 duplicated inline helper definitions from `functions/fish_helix_key_bindings.fish` (shrinking it from 2,898 lines / ~109 KB to 453 lines / ~28.3 KB) by loading `functions/__fish_helix_*.fish` and `functions/fish_helix_cursor.fish` cleanly via `status current-filename`.
 - Modernized `r<char>` (`replace_one` / `helix_replace_one`), `"` register selection (`helix_register` / `helix_register_visual`), and `m`-mode textobjects/surround (`helix_textobject_inside`, `helix_textobject_around`, `helix_surround_add`, `helix_surround_delete`, `helix_surround_replace_old`, `helix_surround_replace_new`) to use Fish 4.5+ `'' get-key` wildcard minor-mode bindings (requiring Fish Shell 4.5+ alongside `forward-word-end`), reducing total preset/active bindings from 2,075 to 458 and unlocking UTF-8 `r<char>` replacement plus arbitrary surround delimiters (`ms*`, `mr*=`, etc.).
 - Updated `f`, `F`, `t`, `T`, `Alt+.`, and `Alt+,` in Normal (`default`) mode to create selections from cursor to/till the target character, and updated `f<Enter>`/`t<Enter>`/`F<Enter>`/`T<Enter>` in Normal mode to stay in `default` mode.
 - Updated `v` in Normal mode to preserve any existing active selection when entering `visual` mode.
@@ -68,3 +70,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - History search (`/`, `?`, `Ctrl-r`, `<space>b`, `n`, `N`) with configurable Atuin integration (`fish_helix_atuin`, `fish_helix_atuin_up`) and native `history-pager` fallback.
 - Interactive keybindings cheatsheet (`<space>?`, `<space>h`) and automated unit/regression test suite (`tests/test_helix_bindings.fish`).
 
+[Unreleased]: https://github.com/Toshi68k/t68k-fish-helix/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/Toshi68k/t68k-fish-helix/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/Toshi68k/t68k-fish-helix/commits/v0.1.0
