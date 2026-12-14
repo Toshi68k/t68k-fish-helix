@@ -12,6 +12,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Fixed `X` (`__fish_helix_extend_to_line_bounds`) and partial-line `x` (`__fish_helix_select_line`) on multiline buffers to include the trailing newline on non-last lines (so a following `d` removes the whole line instead of leaving an empty line), and updated `is_full_lines` in `exclusive` mode to recognize full lines including their trailing newline.
 - Fixed `Alt+x` (`__fish_helix_shrink_to_line_bounds`) not to spill into a following empty line after a newline-terminated selection, to require the trailing newline on non-last lines, and to clamp the end cursor accurately on the last line.
 - Fixed `J` / `Alt+J` (`__fish_helix_join_lines`) on multiline selections ending with a newline (e.g. `gg x x J`) so the trailing newline separating the selection from the following line is preserved.
+- Fixed `up` (`__fish_helix_up`) and `down` cursor keys in Normal (`default`) mode to collapse any active selection (`end-selection`) and clear `__fish_helix_count`, matching `left`/`right`/`home`/`end` and `h`/`j`/`k`/`l`.
+- Fixed `p` (`__fish_helix_paste_after`) and `P` (`__fish_helix_paste_before`) in `functions/__fish_helix_paste.fish` to select the pasted span in `default` mode (via shared `__fish_helix_paste_apply`) so follow-up verbs (`d`, `>`, `ms"`, `;`) act immediately on the pasted text, and to use `string collect -N` when reading registers so trailing newlines (such as `x` `y` `p` on a non-last line) are preserved.
 
 ## [0.2.0] - 2026-12-13
 

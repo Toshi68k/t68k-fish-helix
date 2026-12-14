@@ -54,6 +54,9 @@ end
 
 function __fish_helix_up --description 'Up arrow dispatcher (respects fish_helix_atuin_up)'
     set -g __fish_helix_count
+    if test "$fish_bind_mode" = default
+        commandline -f end-selection
+    end
     if test "$fish_helix_atuin_up" = true; and __fish_helix_is_atuin_enabled
         if not functions -q _atuin_bind_up; and type -q atuin
             atuin init fish | source
@@ -68,5 +71,8 @@ function __fish_helix_up --description 'Up arrow dispatcher (respects fish_helix
         up-or-search
     else
         commandline -f up-line
+    end
+    if test "$fish_bind_mode" = default
+        commandline -f repaint-mode
     end
 end

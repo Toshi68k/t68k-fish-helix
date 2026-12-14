@@ -1,5 +1,28 @@
 # Paste functions for Helix keybindings (p / P)
 
+function __fish_helix_paste_apply --argument-names buf buf_len insert_pos text text_len
+    set -l prefix ""
+    if test $insert_pos -gt 0
+        set prefix (__fish_helix_substr "$buf" 1 $insert_pos | string collect -N)
+    end
+    set -l suffix ""
+    if test $insert_pos -lt $buf_len
+        set suffix (__fish_helix_substr "$buf" (math $insert_pos + 1) | string collect -N)
+    end
+
+    set -l new_buf "$prefix$text$suffix"
+    commandline -r -- "$new_buf"
+    commandline -C $insert_pos
+    commandline -f begin-selection
+    set -l end_pos (math "max(0, $insert_pos + $text_len - 1)")
+    if test "$fish_cursor_selection_mode" = exclusive
+        set end_pos (math "$insert_pos + $text_len")
+    end
+    commandline -C $end_pos
+    set fish_bind_mode default
+    commandline -f repaint-mode
+end
+
 function __fish_helix_paste_after --argument-names reg --description 'Helix: paste register contents after cursor (p)'
     if test -z "$reg"
         set reg (__fish_helix_consume_register)
@@ -13,7 +36,7 @@ function __fish_helix_paste_after --argument-names reg --description 'Helix: pas
         return
     end
 
-    set -l text (__fish_helix_get_register "$reg" | string collect)
+    set -l text (__fish_helix_get_register "$reg" | string collect -N)
 
     # If default register and text is empty, fall back to Fish kill-ring top
     if test "$reg" = '"' -a -z "$text"; and set -q fish_killring[1]
@@ -52,20 +75,7 @@ function __fish_helix_paste_after --argument-names reg --description 'Helix: pas
         set insert_pos (math "min($buf_len, $insert_pos + 1)")
     end
 
-    set -l prefix ""
-    if test $insert_pos -gt 0
-        set prefix (__fish_helix_substr "$buf" 1 $insert_pos | string collect -N)
-    end
-    set -l suffix ""
-    if test $insert_pos -lt $buf_len
-        set suffix (__fish_helix_substr "$buf" (math $insert_pos + 1) | string collect -N)
-    end
-
-    set -l new_buf "$prefix$text$suffix"
-    commandline -r -- "$new_buf"
-    commandline -C (math "max(0, $insert_pos + $text_len - 1)")
-    set fish_bind_mode default
-    commandline -f repaint-mode
+    __fish_helix_paste_apply "$buf" $buf_len $insert_pos "$text" $text_len
 end
 
 function __fish_helix_paste_before --argument-names reg --description 'Helix: paste register contents before cursor (P)'
@@ -81,7 +91,7 @@ function __fish_helix_paste_before --argument-names reg --description 'Helix: pa
         return
     end
 
-    set -l text (__fish_helix_get_register "$reg" | string collect)
+    set -l text (__fish_helix_get_register "$reg" | string collect -N)
 
     # If default register and text is empty, fall back to Fish kill-ring top
     if test "$reg" = '"' -a -z "$text"; and set -q fish_killring[1]
@@ -108,18 +118,5 @@ function __fish_helix_paste_before --argument-names reg --description 'Helix: pa
         commandline -f end-selection
     end
 
-    set -l prefix ""
-    if test $insert_pos -gt 0
-        set prefix (__fish_helix_substr "$buf" 1 $insert_pos | string collect -N)
-    end
-    set -l suffix ""
-    if test $insert_pos -lt $buf_len
-        set suffix (__fish_helix_substr "$buf" (math $insert_pos + 1) | string collect -N)
-    end
-
-    set -l new_buf "$prefix$text$suffix"
-    commandline -r -- "$new_buf"
-    commandline -C (math "max(0, $insert_pos + $text_len - 1)")
-    set fish_bind_mode default
-    commandline -f repaint-mode
+    __fish_helix_paste_apply "$buf" $buf_len $insert_pos "$text" $text_len
 end
