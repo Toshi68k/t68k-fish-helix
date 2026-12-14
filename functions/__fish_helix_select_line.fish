@@ -44,6 +44,8 @@ function __fish_helix_select_line --description 'Helix: select line or extend li
                 if test "$fish_cursor_selection_mode" = exclusive
                     if test $max_pos -eq $line_end
                         set is_full_lines 1
+                    else if test $end_line -lt $num_lines -a $max_pos -eq (math "$line_end + 1")
+                        set is_full_lines 1
                     end
                 else
                     if test $max_pos -eq $line_end

@@ -28,6 +28,12 @@ function __fish_helix_join_lines --argument-names mode --description 'Helix: joi
 
             set -l full_buf (commandline -b | string collect)
             set -l full_len (string length -- "$full_buf")
+            if test $last_pos -lt $full_len
+                set -l last_ch (__fish_helix_substr "$full_buf" (math $last_pos + 1) 1 | string collect -N)
+                if test "$last_ch" = \n
+                    set joined_sel "$joined_sel"\n
+                end
+            end
 
             set -l prefix ""
             if test $min_pos -gt 0
