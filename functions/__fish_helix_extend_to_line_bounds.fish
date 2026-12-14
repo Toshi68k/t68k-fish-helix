@@ -51,8 +51,14 @@ function __fish_helix_extend_to_line_bounds --description 'Helix: extend to line
 
     set -l new_start $line_starts[$start_line]
     set -l new_end $line_ends[$end_line]
-    if test "$fish_cursor_selection_mode" != exclusive -a $new_end -gt $new_start
-        set new_end (math "$new_end - 1")
+    if test "$fish_cursor_selection_mode" = exclusive
+        if test $end_line -lt $num_lines
+            set new_end (math "$new_end + 1")
+        end
+    else
+        if test $end_line -eq $num_lines -a $new_end -gt $new_start
+            set new_end (math "$new_end - 1")
+        end
     end
 
     commandline -f end-selection
