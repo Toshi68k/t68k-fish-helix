@@ -141,6 +141,10 @@ assert_contains "$bind_ins_ctrl_r" "__fish_helix_history_search" "Ctrl-r in inse
 set -l bind_ins_up (bind -M insert up | string trim)
 assert_contains "$bind_ins_up" "__fish_helix_up" "Up in insert mode invokes up dispatcher"
 
+set -l bind_def_down (bind -M default down | string trim)
+assert_contains "$bind_def_down" "end-selection" "Down in normal mode collapses selection"
+assert_contains "$bind_def_down" "down-or-search" "Down in normal mode runs down-or-search"
+
 # Insert mode transitions
 set -l bind_i (bind -M default i | string trim)
 assert_contains "$bind_i" "-m insert" "i transitions mode to insert"
@@ -2404,12 +2408,12 @@ print(run_pty_session(autoload_init, autoload_steps))
     set -l p2_states (string match -r -a 'P2 BUF=\[[^\]]*\] SEL=\[[^\]]*\] POS=\[[^\]]*\] MODE=\[[^\]]*\] KR=\[[^\]]*\]' -- "$inline_part")
     assert_equal (count $p2_states) "14" "PTY Phase 2: Captured all 14 interactive checkpoints"
     if test (count $p2_states) -ge 14
-        assert_equal "$p2_states[1]" "P2 BUF=[one threetwo] SEL=[] POS=[11] MODE=[default] KR=[two]" "PTY: empty-register p falls back to Fish kill-ring and \"ay leaves kill-ring intact"
+        assert_equal "$p2_states[1]" "P2 BUF=[one threetwo] SEL=[two] POS=[11] MODE=[default] KR=[two]" "PTY: empty-register p falls back to Fish kill-ring and \"ay leaves kill-ring intact"
         assert_equal "$p2_states[2]" "P2 BUF=[fgh] SEL=[] POS=[0] MODE=[default] KR=[abcde]" "PTY: f in Normal mode creates selection deleted by d"
         assert_equal "$p2_states[3]" "P2 BUF=[echo abc] SEL=[echo abc] POS=[7] MODE=[default] KR=[abcde]" "PTY: f<Enter> selects to EOL and stays in default mode"
         assert_equal "$p2_states[4]" "P2 BUF=[alpha beta] SEL=[alpha b] POS=[6] MODE=[visual] KR=[abcde]" "PTY: v preserves existing selection before extending"
-        assert_equal "$p2_states[5]" "P2 BUF=[alpha betaalpha ] SEL=[] POS=[15] MODE=[default] KR=[abcde]" "PTY: p pastes after active selection without replacing it"
-        assert_equal "$p2_states[6]" "P2 BUF=[alpha alpha beta] SEL=[] POS=[11] MODE=[default] KR=[abcde]" "PTY: P pastes before active selection without replacing it"
+        assert_equal "$p2_states[5]" "P2 BUF=[alpha betaalpha ] SEL=[alpha ] POS=[15] MODE=[default] KR=[abcde]" "PTY: p pastes after active selection without replacing it"
+        assert_equal "$p2_states[6]" "P2 BUF=[alpha alpha beta] SEL=[alpha ] POS=[11] MODE=[default] KR=[abcde]" "PTY: P pastes before active selection without replacing it"
         assert_equal "$p2_states[7]" "P2 BUF=[alpha alpha ] SEL=[] POS=[11] MODE=[default] KR=[abcde]" "PTY: R replaces active selection with yanked register"
         assert_equal "$p2_states[8]" "P2 BUF=[alpha] SEL=[alpha] POS=[4] MODE=[default] KR=[abcde]" "PTY: non-mutating yank preserves selection and allows u to undo prior edit without deleting text"
         assert_equal "$p2_states[9]" "P2 BUF=[HELLO worlD] SEL=[] POS=[10] MODE=[default] KR=[abcde]" "PTY: ~ toggles case of active selection and EOL single char"
@@ -2610,8 +2614,8 @@ print(buf.decode("utf-8", errors="replace").replace("\r\n", "\n"))
         assert_equal "$p3_states[1]" 'P3 BUF=[c"é] SEL=[] POS=[2] MODE=[default] REG=[] OLD=[]' "PTY: r<char> supports quotes, backslashes, and UTF-8 via get-key"
         assert_equal "$p3_states[2]" 'P3 BUF=[xxx bar] SEL=[] POS=[0] MODE=[default] REG=[] OLD=[]' "PTY: r replaces visual selection cleanly"
         assert_equal "$p3_states[3]" 'P3 BUF=[keep] SEL=[] POS=[2] MODE=[default] REG=[] OLD=[]' "PTY: r<Esc>, r<Left>, r<Backspace> abort cleanly"
-        assert_equal "$p3_states[4]" 'P3 BUF=[aaaaaaaab] SEL=[] POS=[7] MODE=[default] REG=[a] OLD=[]' "PTY: \"by, \"bp, 3\"cp, and \"c3p all work via get-key"
-        assert_equal "$p3_states[5]" 'P3 BUF=[hello hello world] SEL=[] POS=[5] MODE=[default] REG=[hello ] OLD=[]' "PTY: v w \"ay and \"aP work in visual/default modes"
+        assert_equal "$p3_states[4]" 'P3 BUF=[aaaaaaaab] SEL=[aaa] POS=[7] MODE=[default] REG=[a] OLD=[]' "PTY: \"by, \"bp, 3\"cp, and \"c3p all work via get-key"
+        assert_equal "$p3_states[5]" 'P3 BUF=[hello hello world] SEL=[hello ] POS=[5] MODE=[default] REG=[hello ] OLD=[]' "PTY: v w \"ay and \"aP work in visual/default modes"
         assert_equal "$p3_states[6]" 'P3 BUF=[yz] SEL=[] POS=[0] MODE=[default] REG=[hello ] OLD=[]' "PTY: \"_d preserves default register and \"<Esc> cancels"
         assert_equal "$p3_states[7]" 'P3 BUF=[echo "hi"] SEL=[hi] POS=[7] MODE=[default] REG=[hello ] OLD=[]' "PTY: mi\" selects inside quotes via get-key in default mode"
         assert_equal "$p3_states[8]" 'P3 BUF=[echo =word=] SEL=[] POS=[5] MODE=[default] REG=[hello ] OLD=[]' "PTY: ms* and mr*= work with arbitrary surround delimiters"
@@ -4412,6 +4416,135 @@ print(buf.decode("utf-8", errors="replace").replace("\r\n", "\n"))
     end
 else
     echo "  SKIP: python3 not available for multiline newline bounds PTY tests"
+end
+
+echo
+echo "--- Testing Paste (p / P) Selection & Follow-up Verbs (PTY) ---"
+if type -q python3
+    set -l pty_paste_out (env PLUGIN_DIR="$plugin_dir" TERM=dumb python3 -c '
+import fcntl, os, pty, select, subprocess, termios, time
+
+plugin_dir = os.environ.get("PLUGIN_DIR")
+
+state_hook = r"""
+function fish_prompt; echo -n "P> "; end
+function fish_greeting; end
+for m in insert default visual
+    bind -M $m ctrl-g '\''set -l s (commandline --selection-start 2>/dev/null; or echo none); set -l e (commandline --selection-end 2>/dev/null; or echo none); printf "\nPASTE BUF=[%s] POS=[%s] MODE=[%s] SEL=[%s:%s]\n" "$(string join "\\\\n" -- (commandline -b))" "$(commandline -C)" "$fish_bind_mode" "$s" "$e"'\''
+end
+"""
+
+init_cmd = f"""
+set -p fish_function_path {plugin_dir}/functions
+set -g fish_escape_delay_ms 20
+fish_helix_key_bindings
+{state_hook}
+"""
+
+master, slave = pty.openpty()
+def setup_pty():
+    os.setsid()
+    fcntl.ioctl(slave, termios.TIOCSCTTY, 0)
+
+proc = subprocess.Popen(
+    ["fish", "--no-config", "-i", "--init-command", init_cmd],
+    stdin=slave, stdout=slave, stderr=slave,
+    preexec_fn=setup_pty, close_fds=True,
+)
+os.close(slave)
+
+buf = b""
+def drain(timeout=0.12):
+    global buf
+    end = time.time() + timeout
+    while time.time() < end:
+        r, _, _ = select.select([master], [], [], 0.02)
+        if r:
+            try:
+                chunk = os.read(master, 4096)
+                if not chunk:
+                    break
+                buf += chunk
+            except OSError:
+                break
+
+def wait_for(needle, timeout=4.0):
+    end = time.time() + timeout
+    while time.time() < end:
+        drain(0.04)
+        if needle in buf:
+            return True
+    return False
+
+def send(data, pause=0.05):
+    os.write(master, data)
+    time.sleep(pause)
+    drain(0.04)
+
+if not wait_for(b"P> "):
+    os.close(master)
+    proc.kill()
+    proc.wait()
+    raise SystemExit("PTY Paste prompt timeout")
+buf = b""
+
+steps = [
+    # 1: p selects pasted range in default mode
+    (b"hello", 0.05), (b"\x1b", 0.08), (b"ghwyp", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 2: p d deletes pasted text immediately
+    (b"i", 0.04), (b"hello", 0.05), (b"\x1b", 0.08), (b"ghwypd", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 3: P selects pasted range in default mode
+    (b"i", 0.04), (b"world", 0.05), (b"\x1b", 0.08), (b"ghwyghP", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 4: p ; collapses selection to last pasted char
+    (b"i", 0.04), (b"ab", 0.05), (b"\x1b", 0.08), (b"ghwyp;", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 5: p ms" surrounds pasted text
+    (b"i", 0.04), (b"hi", 0.05), (b"\x1b", 0.08), (b"ghwypms\"", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 6: p > indents line with pasted text
+    (b"i", 0.04), (b"a", 0.05), (b"\x1b", 0.08), (b"ghyp>", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 7: visual mode p returns to default mode with pasted char selected, and d deletes it
+    (b"i", 0.04), (b"abc", 0.05), (b"\x1b", 0.08), (b"ghylvlpd", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 8: x y p on non-last line preserves trailing newline and pastes on a new line
+    (b"i", 0.04), (b"line1\x1b\rline2", 0.05), (b"\x1b", 0.08), (b"ggxyp", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 9: x y P on non-last line preserves trailing newline and pastes above
+    (b"i", 0.04), (b"line1\x1b\rline2", 0.05), (b"\x1b", 0.08), (b"ggxyP", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 10: up arrow after paste collapses selection in default mode
+    (b"i", 0.04), (b"line1\x1b\rline2", 0.05), (b"\x1b", 0.08), (b"ggxyp\x1b[A", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 11: down arrow with active selection collapses selection in default mode
+    (b"i", 0.04), (b"line1\x1b\rline2", 0.05), (b"\x1b", 0.08), (b"ggx\x1b[B", 0.06), (b"\x07", 0.08), (b"\x03", 0.06),
+]
+
+for data, pause in steps:
+    send(data, pause)
+
+send(b"exit\n", 0.15)
+drain(0.2)
+os.close(master)
+try:
+    proc.wait(timeout=2)
+except subprocess.TimeoutExpired:
+    proc.kill()
+    proc.wait()
+
+print(buf.decode("utf-8", errors="replace").replace("\r\n", "\n"))
+' 2>&1 | string collect)
+
+    set -l paste_states (string match -r -a 'PASTE BUF=\[[^\]]*\] POS=\[[^\]]*\] MODE=\[[^\]]*\] SEL=\[[^\]]*\]' -- "$pty_paste_out")
+    assert_equal (count $paste_states) "11" "PTY Paste: Captured all 11 checkpoints"
+    if test (count $paste_states) -ge 11
+        assert_equal "$paste_states[1]" 'PASTE BUF=[hellohello] POS=[9] MODE=[default] SEL=[5:10]' "PTY: p selects pasted range in default mode"
+        assert_equal "$paste_states[2]" 'PASTE BUF=[hello] POS=[4] MODE=[default] SEL=[none:none]' "PTY: p d deletes pasted text immediately"
+        assert_equal "$paste_states[3]" 'PASTE BUF=[worldworld] POS=[4] MODE=[default] SEL=[0:5]' "PTY: P selects pasted range in default mode"
+        assert_equal "$paste_states[4]" 'PASTE BUF=[abab] POS=[3] MODE=[default] SEL=[none:none]' "PTY: p ; collapses selection to last pasted char"
+        assert_equal "$paste_states[5]" 'PASTE BUF=[hi"hi"] POS=[2] MODE=[default] SEL=[none:none]' "PTY: p ms\" surrounds pasted text"
+        assert_equal "$paste_states[6]" 'PASTE BUF=[    aa] POS=[5] MODE=[default] SEL=[5:6]' "PTY: p > indents line preserving pasted selection"
+        assert_equal "$paste_states[7]" 'PASTE BUF=[abc] POS=[2] MODE=[default] SEL=[none:none]' "PTY: visual p returns to default mode with pasted text selected for d"
+        assert_equal "$paste_states[8]" 'PASTE BUF=[line1\nline1\nline2] POS=[11] MODE=[default] SEL=[6:12]' "PTY: gg x y p preserves trailing newline and pastes on a new line"
+        assert_equal "$paste_states[9]" 'PASTE BUF=[line1\nline1\nline2] POS=[5] MODE=[default] SEL=[0:6]' "PTY: gg x y P preserves trailing newline and pastes on a new line above"
+        assert_equal "$paste_states[10]" 'PASTE BUF=[line1\nline1\nline2] POS=[5] MODE=[default] SEL=[none:none]' "PTY: up arrow after paste collapses selection in default mode"
+        assert_equal "$paste_states[11]" 'PASTE BUF=[line1\nline2] POS=[10] MODE=[default] SEL=[none:none]' "PTY: down arrow with active selection collapses selection in default mode"
+    end
+else
+    echo "  SKIP: python3 not available for paste selection PTY tests"
 end
 
 

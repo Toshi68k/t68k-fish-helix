@@ -83,6 +83,7 @@ function fish_helix_key_bindings --description 'Helix-like modal key bindings fo
     bind --preset -M default backspace 'set -g __fish_helix_count' backward-char
     bind --preset -M default delete 'set -g __fish_helix_count' delete-char
     bind --preset -M default up __fish_helix_up
+    bind --preset -M default down 'set -g __fish_helix_count' end-selection down-or-search repaint-mode
     bind --preset -M default left 'set -g __fish_helix_count' end-selection backward-char repaint-mode
     bind --preset -M default right 'set -g __fish_helix_count' end-selection forward-char repaint-mode
     bind --preset -M default home 'set -g __fish_helix_count' end-selection beginning-of-line repaint-mode
