@@ -187,6 +187,7 @@ function fish_helix_key_bindings --description 'Helix-like modal key bindings fo
     # Indent / Unindent
     bind --preset -M default \> __fish_helix_indent
     bind --preset -M default \< __fish_helix_unindent
+    bind --preset -M default = __fish_helix_format
 
     # Increment / Decrement integer
     bind --preset -M default ctrl-a '__fish_helix_increment 1'
@@ -398,6 +399,7 @@ function fish_helix_key_bindings --description 'Helix-like modal key bindings fo
     # Indent / Unindent in visual mode
     bind --preset -M visual \> __fish_helix_indent
     bind --preset -M visual \< __fish_helix_unindent
+    bind --preset -M visual = __fish_helix_format
 
     bind --preset -M visual ctrl-a '__fish_helix_increment 1'
     bind --preset -M visual ctrl-x '__fish_helix_increment -1'

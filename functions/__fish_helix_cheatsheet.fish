@@ -51,6 +51,7 @@ $c_sec MOTIONS / SELECTIONS$c_reset
   $c_key J$c_desc            Join lines with space (collapsing indentation)$c_reset
   $c_key Alt+J (\eJ)$c_desc  Join lines without space$c_reset
   $c_key >, <$c_desc         Indent / Unindent line or multiline selection$c_reset
+  $c_key =$c_desc            Format selection or command buffer via fish_indent$c_reset
 
 $c_sec GOTO (g)$c_reset
   $c_key gh$c_desc           Go to start of line$c_reset
