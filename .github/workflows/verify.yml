@@ -40,6 +40,7 @@ jobs:
           curl -fsSL "https://github.com/fish-shell/fish-shell/releases/download/${tag}/fish-${tag}-linux-${fish_arch}.tar.xz" -o /tmp/fish.tar.xz
           sudo tar -xJf /tmp/fish.tar.xz -C /usr/local/bin
           sudo chmod +x /usr/local/bin/fish
+          sudo ln -sf /usr/local/bin/fish /usr/local/bin/fish_indent
           rm -f /tmp/fish.tar.xz
           echo "/usr/local/bin" >> "$GITHUB_PATH"
 

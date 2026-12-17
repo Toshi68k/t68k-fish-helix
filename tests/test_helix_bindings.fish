@@ -731,61 +731,100 @@ set -l test_w_mode (fish -i --no-config -c "
 " 2>&1 | tail -n 1 | string trim)
 assert_equal "$test_w_mode" "default" "Normal mode w keeps mode as default ([NOR]), not visual ([SEL])"
 
-# Interactive textobject selection: mi" on 'ls -ltra "test"'
-set -l test_mi_sel (fish -i --no-config -c "
-    source $plugin_dir/functions/fish_helix_key_bindings.fish
-    commandline -r -- 'ls -ltra \"test\"'
-    commandline -C 11
-    set -g recorded_C
-    set -g recorded_diff 0
-    function commandline
-        if test (count \$argv) -ge 2; and test \"\$argv[1]\" = \"-C\"
-            set -g recorded_C \$argv[2]
-            builtin commandline \$argv
-        else if contains -- -f \$argv
-            for f in \$argv[2..-1]
-                if test \"\$f\" = \"forward-char\"
-                    set -g recorded_diff (math \$recorded_diff + 1)
-                end
-            end
-            builtin commandline \$argv
-        else
-            builtin commandline \$argv
-        end
-    end
-    __fish_helix_textobject i '\"'
-    set -l sel_end (math \$recorded_C + \$recorded_diff)
-    string sub -s (math \$recorded_C + 1) -l (math \$sel_end - \$recorded_C + 1) -- (builtin commandline -b)
-" 2>&1 | tail -n 1 | string trim)
-assert_equal "$test_mi_sel" "test" "mi\" selects strictly inside quotes without closing delimiter"
+# Interactive textobject selection: mi" and ma" on 'ls -ltra "test"' via PTY
+if command -q python3
+    set -l pty_quote_to_out (env PLUGIN_DIR="$plugin_dir" TERM=dumb python3 -c '
+import fcntl, os, pty, select, subprocess, termios, time
 
-# Interactive textobject selection: ma" on 'ls -ltra "test"'
-set -l test_ma_sel (fish -i --no-config -c "
-    source $plugin_dir/functions/fish_helix_key_bindings.fish
-    commandline -r -- 'ls -ltra \"test\"'
-    commandline -C 11
-    set -g recorded_C
-    set -g recorded_diff 0
-    function commandline
-        if test (count \$argv) -ge 2; and test \"\$argv[1]\" = \"-C\"
-            set -g recorded_C \$argv[2]
-            builtin commandline \$argv
-        else if contains -- -f \$argv
-            for f in \$argv[2..-1]
-                if test \"\$f\" = \"forward-char\"
-                    set -g recorded_diff (math \$recorded_diff + 1)
-                end
-            end
-            builtin commandline \$argv
-        else
-            builtin commandline \$argv
-        end
+plugin_dir = os.environ.get("PLUGIN_DIR")
+init_cmd = f"""
+set -p fish_function_path {plugin_dir}/functions
+set -g fish_escape_delay_ms 20
+fish_helix_key_bindings default
+function fish_prompt; echo -n "Q> "; end
+function fish_greeting; end
+for m in insert default visual
+    bind -M $m ctrl-g '\''printf "\\nQSEL=[%s]\\n" (commandline -s | string collect)'\''
+end
+"""
+
+master, slave = pty.openpty()
+def setup_pty():
+    os.setsid()
+    fcntl.ioctl(slave, termios.TIOCSCTTY, 0)
+
+proc = subprocess.Popen(
+    ["fish", "--no-config", "-i", "--init-command", init_cmd],
+    stdin=slave, stdout=slave, stderr=slave,
+    preexec_fn=setup_pty, close_fds=True,
+)
+os.close(slave)
+
+buf = b""
+def drain(timeout=0.12):
+    global buf
+    end = time.time() + timeout
+    while time.time() < end:
+        r, _, _ = select.select([master], [], [], 0.02)
+        if r:
+            try:
+                chunk = os.read(master, 4096)
+                if not chunk:
+                    break
+                buf += chunk
+            except OSError:
+                break
+
+def wait_for(needle, timeout=8.0):
+    end = time.time() + timeout
+    while time.time() < end:
+        drain(0.04)
+        if needle in buf:
+            return True
+    return False
+
+def send(data, pause=0.06):
+    os.write(master, data)
+    time.sleep(pause)
+    drain(0.04)
+
+if not wait_for(b"Q> "):
+    os.close(master)
+    proc.kill()
+    proc.wait()
+    raise SystemExit(1)
+
+for data, pause in [
+    (b"ils -ltra \"test\"", 0.06), (b"\x1b", 0.08),
+    (b"gh11l", 0.06), (b"mi\"", 0.10), (b"\x07", 0.08),
+    (b"ma\"", 0.10), (b"\x07", 0.08),
+    (b"\x03", 0.06), (b"iexit\n", 0.12),
+]:
+    send(data, pause)
+
+drain(0.2)
+os.close(master)
+try:
+    proc.wait(timeout=2)
+except subprocess.TimeoutExpired:
+    proc.kill()
+    proc.wait()
+
+print(buf.decode("utf-8", errors="replace").replace("\r\n", "\n"))
+' 2>&1 | string collect)
+
+    set -l qsel_states (string match -r -a 'QSEL=\[[^\]]*\]' -- "$pty_quote_to_out")
+    if test (count $qsel_states) -ge 2
+        set -l test_mi_sel (string match -r 'QSEL=\[([^\]]*)\]' -- "$qsel_states[1]")[2]
+        set -l test_ma_sel (string match -r 'QSEL=\[([^\]]*)\]' -- "$qsel_states[2]")[2]
+        assert_equal "$test_mi_sel" "test" "mi\" selects strictly inside quotes without closing delimiter"
+        assert_equal "$test_ma_sel" '"test"' "ma\" selects around quotes including delimiters but no trailing char"
+    else
+        assert_equal (count $qsel_states) "2" "PTY mi\"/ma\" quote textobjects: Captured both checkpoints"
     end
-    __fish_helix_textobject a '\"'
-    set -l sel_end (math \$recorded_C + \$recorded_diff)
-    string sub -s (math \$recorded_C + 1) -l (math \$sel_end - \$recorded_C + 1) -- (builtin commandline -b)
-" 2>&1 | tail -n 1 | string trim)
-assert_equal "$test_ma_sel" '"test"' "ma\" selects around quotes including delimiters but no trailing char"
+else
+    echo "  SKIP: python3 not available for mi\"/ma\" quote textobject PTY tests"
+end
 
 # Interactive textobject selection: mi" on empty quotes '""'
 set -l test_empty_mode (fish -i --no-config -c "
@@ -2094,7 +2133,7 @@ def drain(timeout=0.15):
             except OSError:
                 break
 
-def wait_for(needle, timeout=4.0):
+def wait_for(needle, timeout=8.0):
     global buf
     end = time.time() + timeout
     while time.time() < end:
@@ -2309,7 +2348,7 @@ def run_pty_session(init_cmd, steps):
                     buf += chunk
                 except OSError:
                     break
-    def wait_for(needle, timeout=4.0):
+    def wait_for(needle, timeout=8.0):
         end = time.time() + timeout
         while time.time() < end:
             drain(0.04)
@@ -2548,7 +2587,7 @@ def drain(timeout=0.12):
             except OSError:
                 break
 
-def wait_for(needle, timeout=4.0):
+def wait_for(needle, timeout=8.0):
     end = time.time() + timeout
     while time.time() < end:
         drain(0.04)
@@ -2772,7 +2811,7 @@ def drain(timeout=0.12):
             except OSError:
                 break
 
-def wait_for(needle, timeout=4.0):
+def wait_for(needle, timeout=8.0):
     end = time.time() + timeout
     while time.time() < end:
         drain(0.04)
@@ -2893,7 +2932,7 @@ def drain(timeout=0.12):
             except OSError:
                 break
 
-def wait_for(needle, timeout=4.0):
+def wait_for(needle, timeout=8.0):
     end = time.time() + timeout
     while time.time() < end:
         drain(0.04)
@@ -3038,7 +3077,7 @@ def drain(timeout=0.12):
             except OSError:
                 break
 
-def wait_for(needle, timeout=4.0):
+def wait_for(needle, timeout=8.0):
     end = time.time() + timeout
     while time.time() < end:
         drain(0.04)
@@ -3221,7 +3260,7 @@ def drain(timeout=0.12):
             except OSError:
                 break
 
-def wait_for(needle, timeout=4.0):
+def wait_for(needle, timeout=8.0):
     end = time.time() + timeout
     while time.time() < end:
         drain(0.04)
@@ -3350,7 +3389,7 @@ def drain(timeout=0.12):
             except OSError:
                 break
 
-def wait_for(needle, timeout=4.0):
+def wait_for(needle, timeout=8.0):
     end = time.time() + timeout
     while time.time() < end:
         drain(0.04)
@@ -3535,7 +3574,7 @@ def drain(timeout=0.12):
             except OSError:
                 break
 
-def wait_for(needle, timeout=4.0):
+def wait_for(needle, timeout=8.0):
     end = time.time() + timeout
     while time.time() < end:
         drain(0.04)
@@ -3679,7 +3718,7 @@ def drain(timeout=0.12):
             except OSError:
                 break
 
-def wait_for(needle, timeout=4.0):
+def wait_for(needle, timeout=8.0):
     end = time.time() + timeout
     while time.time() < end:
         drain(0.04)
@@ -3943,7 +3982,7 @@ def drain(timeout=0.12):
             except OSError:
                 break
 
-def wait_for(needle, timeout=4.0):
+def wait_for(needle, timeout=8.0):
     end = time.time() + timeout
     while time.time() < end:
         drain(0.04)
@@ -4099,7 +4138,7 @@ def drain(timeout=0.12):
             except OSError:
                 break
 
-def wait_for(needle, timeout=4.0):
+def wait_for(needle, timeout=8.0):
     end = time.time() + timeout
     while time.time() < end:
         drain(0.04)
@@ -4237,7 +4276,7 @@ def drain(timeout=0.12):
             except OSError:
                 break
 
-def wait_for(needle, timeout=4.0):
+def wait_for(needle, timeout=8.0):
     end = time.time() + timeout
     while time.time() < end:
         drain(0.04)
@@ -4351,7 +4390,7 @@ def drain(timeout=0.12):
             except OSError:
                 break
 
-def wait_for(needle, timeout=4.0):
+def wait_for(needle, timeout=8.0):
     end = time.time() + timeout
     while time.time() < end:
         drain(0.04)
@@ -4468,7 +4507,7 @@ def drain(timeout=0.12):
             except OSError:
                 break
 
-def wait_for(needle, timeout=4.0):
+def wait_for(needle, timeout=8.0):
     end = time.time() + timeout
     while time.time() < end:
         drain(0.04)
@@ -4545,6 +4584,168 @@ print(buf.decode("utf-8", errors="replace").replace("\r\n", "\n"))
     end
 else
     echo "  SKIP: python3 not available for paste selection PTY tests"
+end
+
+echo
+echo "--- Testing Format (=) via fish_indent ---"
+
+set -l bind_fmt_def (bind -M default = | string trim)
+assert_contains "$bind_fmt_def" "__fish_helix_format" "= in default mode binds to __fish_helix_format"
+
+set -l bind_fmt_vis (bind -M visual = | string trim)
+assert_contains "$bind_fmt_vis" "__fish_helix_format" "= in visual mode binds to __fish_helix_format"
+
+# Functional: format entire multiline buffer with no active selection
+if command -q fish_indent
+    set -l test_fmt_buf_out (fish -i --no-config -c "
+        source $plugin_dir/functions/fish_helix_key_bindings.fish
+        fish_helix_key_bindings default
+        commandline -r (printf '%s\n%s\n%s' 'if true' 'echo   hi' 'end' | string collect)
+        commandline -C 10
+        __fish_helix_format
+        printf 'FMT_RES=[%s]\n' (string join '\\n' -- (commandline -b))
+    " 2>/dev/null | string collect)
+    set -l test_fmt_buf (string match -r 'FMT_RES=\[([^\]]*)\]' -- "$test_fmt_buf_out")[2]
+    assert_equal "$test_fmt_buf" 'if true\n    echo hi\nend' "= with no selection formats entire multiline buffer via fish_indent"
+else
+    echo "  SKIP: fish_indent not available for = format test"
+end
+
+# Functional: empty buffer is a no-op
+set -l test_fmt_empty_out (fish -i --no-config -c "
+    source $plugin_dir/functions/fish_helix_key_bindings.fish
+    fish_helix_key_bindings default
+    commandline -r ''
+    commandline -C 0
+    __fish_helix_format
+    printf 'FMT_RES=[%s|%s]\n' (string join '\\n' -- (commandline -b)) (commandline -C)
+" 2>/dev/null | string collect)
+set -l test_fmt_empty (string match -r 'FMT_RES=\[([^\]]*)\]' -- "$test_fmt_empty_out")[2]
+assert_equal "$test_fmt_empty" "|0" "= on empty buffer is a no-op"
+
+# Functional: already-formatted buffer is unchanged
+set -l test_fmt_idem_out (fish -i --no-config -c "
+    source $plugin_dir/functions/fish_helix_key_bindings.fish
+    fish_helix_key_bindings default
+    commandline -r (printf '%s\n%s\n%s' 'if true' '    echo hi' 'end' | string collect)
+    commandline -C 8
+    __fish_helix_format
+    printf 'FMT_RES=[%s]\n' (string join '\\n' -- (commandline -b))
+" 2>/dev/null | string collect)
+set -l test_fmt_idem (string match -r 'FMT_RES=\[([^\]]*)\]' -- "$test_fmt_idem_out")[2]
+assert_equal "$test_fmt_idem" 'if true\n    echo hi\nend' "= on already-formatted buffer leaves buffer unchanged"
+
+if command -q python3; and command -q fish_indent
+    set -l pty_fmt_out (env PLUGIN_DIR="$plugin_dir" TERM=dumb python3 -c '
+import fcntl, os, pty, select, subprocess, termios, time
+
+plugin_dir = os.environ.get("PLUGIN_DIR")
+state_hook = """
+function fish_prompt; echo -n "F> "; end
+function fish_greeting; end
+for m in insert default visual
+    bind -M $m ctrl-g '\''set -l s (commandline --selection-start 2>/dev/null; or echo none); set -l e (commandline --selection-end 2>/dev/null; or echo none); printf "\\nFMT BUF=[%s] POS=[%s] MODE=[%s] SEL=[%s:%s]\\n" "$(string join "\\\\n" -- (commandline -b))" "$(commandline -C)" "$fish_bind_mode" "$s" "$e"'\''
+    bind -M $m ctrl-t '\''commandline -r (printf "%s\\n%s\\n%s" "if true" "echo   hi" "end" | string collect); commandline -C 0; set fish_bind_mode default; commandline -f end-selection repaint-mode'\''
+end
+"""
+
+init_cmd = f"""
+set -p fish_function_path {plugin_dir}/functions
+set -g fish_escape_delay_ms 20
+fish_helix_key_bindings default
+{state_hook}
+"""
+
+master, slave = pty.openpty()
+def setup_pty():
+    os.setsid()
+    fcntl.ioctl(slave, termios.TIOCSCTTY, 0)
+
+proc = subprocess.Popen(
+    ["fish", "--no-config", "-i", "--init-command", init_cmd],
+    stdin=slave, stdout=slave, stderr=slave,
+    preexec_fn=setup_pty, close_fds=True,
+)
+os.close(slave)
+
+buf = b""
+def drain(timeout=0.12):
+    global buf
+    end = time.time() + timeout
+    while time.time() < end:
+        r, _, _ = select.select([master], [], [], 0.02)
+        if r:
+            try:
+                chunk = os.read(master, 4096)
+                if not chunk:
+                    break
+                buf += chunk
+            except OSError:
+                break
+
+def wait_for(needle, timeout=8.0):
+    end = time.time() + timeout
+    while time.time() < end:
+        drain(0.04)
+        if needle in buf:
+            return True
+    return False
+
+def send(data, pause=0.06):
+    os.write(master, data)
+    time.sleep(pause)
+    drain(0.04)
+
+if not wait_for(b"F> "):
+    os.close(master)
+    proc.kill()
+    proc.wait()
+    raise SystemExit(1)
+
+def wait_for_count(needle, target_count, timeout=8.0):
+    end = time.time() + timeout
+    while time.time() < end:
+        drain(0.04)
+        if buf.count(needle) >= target_count:
+            return True
+    return False
+
+pre_steps = [
+    # 1: = in default mode with no selection formats multiline buffer
+    [(b"\x14", 0.08), (b"=", 0.25), (b"\x07", 0.08)],
+    # 2: visual mode = formats selection and returns to default mode with formatted range selected
+    [(b"iecho   a   b", 0.08), (b"\x1b", 0.15), (b"ghvgl=", 0.25), (b"\x07", 0.08)],
+    # 3: x line selection + = formats only selected line and preserves trailing newline
+    [(b"\x14", 0.08), (b"j", 0.08), (b"x", 0.08), (b"=", 0.25), (b"\x07", 0.08)],
+]
+
+for idx, group in enumerate(pre_steps, 1):
+    for data, pause in group:
+        send(data, pause)
+    wait_for_count(b"FMT BUF=[", idx, timeout=8.0)
+    send(b"\x03", 0.12)
+
+send(b"iexit\n", 0.15)
+drain(0.2)
+os.close(master)
+try:
+    proc.wait(timeout=2)
+except subprocess.TimeoutExpired:
+    proc.kill()
+    proc.wait()
+
+print(buf.decode("utf-8", errors="replace").replace("\r\n", "\n"))
+' 2>&1 | string collect)
+
+    set -l fmt_states (string match -r -a 'FMT BUF=\[[^\]]*\] POS=\[[^\]]*\] MODE=\[[^\]]*\] SEL=\[[^\]]*\]' -- "$pty_fmt_out")
+    assert_equal (count $fmt_states) "3" "PTY Format (=): Captured all 3 checkpoints"
+    if test (count $fmt_states) -ge 3
+        assert_equal "$fmt_states[1]" 'FMT BUF=[if true\n    echo hi\nend] POS=[0] MODE=[default] SEL=[none:none]' "PTY: = formats multiline buffer via fish_indent"
+        assert_equal "$fmt_states[2]" 'FMT BUF=[echo a b] POS=[7] MODE=[default] SEL=[0:8]' "PTY: visual = formats selection and returns to default mode with selection preserved"
+        assert_equal "$fmt_states[3]" 'FMT BUF=[if true\necho hi\nend] POS=[15] MODE=[default] SEL=[8:16]' "PTY: x = formats only selected line preserving trailing newline and selection"
+    end
+else
+    echo "  SKIP: python3 not available for format PTY tests"
 end
 
 

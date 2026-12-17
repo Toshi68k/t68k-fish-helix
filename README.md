@@ -104,6 +104,7 @@ Entered with `v`. In this mode, movements **extend** the selection from the anch
 | `X`                       | `extend_to_line_bounds` | Extend selection to line boundaries                                           |
 | `Alt+x`                   | `shrink_to_line_bounds` | Shrink selection to full line boundaries                                      |
 | `>` / `<`                 | `indent / unindent`     | Indent / Unindent selected lines by 4 spaces and return to `Normal` mode      |
+| `=`                       | `format_selections`     | Format active selection via `fish_indent` and return to `Normal` mode         |
 | `1`–`9`, `0`              | `count_prefix`          | Numeric count prefixes for extending motions (e.g. `3w`, `2x`, `5l`)          |
 | `;`                       | `collapse_selection`    | Collapse selection to a single cursor                                         |
 | `Alt+;`                   | `flip_selections`       | Swap selection anchor and cursor head                                         |
@@ -130,6 +131,7 @@ Actions execute immediately on whatever is currently selected:
 | `` ` ``        | Switch selection to lowercase (`downcase-selection`)                                                |
 | `Alt+` `` ` `` | Switch selection to uppercase (`upcase-selection`)                                                  |
 | `>` / `<`      | Indent / Unindent line or selection by 4 spaces                                                     |
+| `=`            | Format active selection or entire command buffer via `fish_indent`                                  |
 | `Ctrl-a`       | Increment integer under/after cursor (supports count prefixes)                                      |
 | `Ctrl-x`       | Decrement integer under/after cursor (supports count prefixes)                                      |
 | `u`            | Undo (`undo`)                                                                                       |

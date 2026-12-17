@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- New `__fish_helix_format` helper (`functions/__fish_helix_format.fish`) bound to `=` in Normal (`default`) and Select (`visual`) modes to format the active selection (preserving trailing newlines and updated selection bounds) or the entire command buffer via `fish_indent` and return to `default` mode, documented in `README.md`.
+
 ## [0.2.1] - 2026-12-14
 
 ### Fixed
