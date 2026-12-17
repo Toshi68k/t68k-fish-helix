@@ -4749,6 +4749,215 @@ else
 end
 
 
+# ------------------------------------------------------------------
+# Shell-Aware Textobjects (mia/maa, mim/mam, mig/mag, mip/map)
+# ------------------------------------------------------------------
+echo
+echo "--- Testing Shell-Aware Textobjects (mia/maa, mim/mam, mig/mag, mip/map) ---"
+
+# Unit tests: __fish_helix_find_arg_bounds
+set -l arg_cmd 'git commit --flag="hello world" \'single arg\' foo\\ bar (math 1 + 2)'
+# Cursor inside "hello world" (at index 21 -> 'e')
+set -l arg_in (__fish_helix_find_arg_bounds i "$arg_cmd" 21)
+assert_equal "$arg_in[1]" "11" "find_arg_bounds inside --flag=\"hello world\" start"
+assert_equal "$arg_in[2]" "31" "find_arg_bounds inside --flag=\"hello world\" end"
+assert_equal (string sub -s (math "$arg_in[1] + 1") -l (math "$arg_in[2] - $arg_in[1]") -- "$arg_cmd") '--flag="hello world"' "find_arg_bounds extracts full --flag=\"hello world\""
+
+set -l arg_ar (__fish_helix_find_arg_bounds a "$arg_cmd" 21)
+assert_equal "$arg_ar[1]" "11" "find_arg_bounds around --flag=\"hello world\" start"
+assert_equal "$arg_ar[2]" "32" "find_arg_bounds around --flag=\"hello world\" includes trailing space"
+
+# Single-quoted arg
+set -l arg_sq (__fish_helix_find_arg_bounds i "$arg_cmd" 36)
+assert_equal (string sub -s (math "$arg_sq[1] + 1") -l (math "$arg_sq[2] - $arg_sq[1]") -- "$arg_cmd") "'single arg'" "find_arg_bounds selects full single-quoted arg"
+
+# Escaped-space arg
+set -l arg_esc (__fish_helix_find_arg_bounds i "$arg_cmd" 48)
+assert_equal (string sub -s (math "$arg_esc[1] + 1") -l (math "$arg_esc[2] - $arg_esc[1]") -- "$arg_cmd") 'foo\\ bar' "find_arg_bounds selects escaped-space arg"
+
+# Command substitution arg (at end of buffer -> around includes leading space)
+set -l arg_sub_in (__fish_helix_find_arg_bounds i "$arg_cmd" 58)
+assert_equal (string sub -s (math "$arg_sub_in[1] + 1") -l (math "$arg_sub_in[2] - $arg_sub_in[1]") -- "$arg_cmd") '(math 1 + 2)' "find_arg_bounds selects command substitution arg"
+set -l arg_sub_ar (__fish_helix_find_arg_bounds a "$arg_cmd" 58)
+assert_equal (string sub -s (math "$arg_sub_ar[1] + 1") -l (math "$arg_sub_ar[2] - $arg_sub_ar[1]") -- "$arg_cmd") ' (math 1 + 2)' "find_arg_bounds around last arg includes leading space"
+
+# Cursor on whitespace jumps forward to next argument
+set -l arg_ws (__fish_helix_find_arg_bounds i "echo   --flag=1" 5)
+assert_equal (string sub -s (math "$arg_ws[1] + 1") -l (math "$arg_ws[2] - $arg_ws[1]") -- "echo   --flag=1") '--flag=1' "find_arg_bounds on whitespace jumps to next arg"
+
+# Unit tests: __fish_helix_find_closest_pair
+set -l cp_cmd 'echo "hello (world [1 2])"'
+set -l cp_inner (__fish_helix_find_closest_pair "$cp_cmd" 19)
+assert_equal "$cp_inner[1]" "19" "find_closest_pair on [1 2] selects ["
+assert_equal "$cp_inner[2]" "23" "find_closest_pair on [1 2] selects ]"
+
+set -l cp_mid (__fish_helix_find_closest_pair "$cp_cmd" 14)
+assert_equal "$cp_mid[1]" "12" "find_closest_pair on world selects ("
+assert_equal "$cp_mid[2]" "24" "find_closest_pair on world selects )"
+
+set -l cp_outer (__fish_helix_find_closest_pair "$cp_cmd" 7)
+assert_equal "$cp_outer[1]" "5" "find_closest_pair on hello selects opening quote"
+assert_equal "$cp_outer[2]" "25" "find_closest_pair on hello selects closing quote"
+
+# Unmatched paren inside quote should not break outer quote matching
+set -l cp_unmatched (__fish_helix_find_closest_pair 'echo "(test"' 8)
+assert_equal "$cp_unmatched[1]" "5" "find_closest_pair ignores unmatched ( inside quotes"
+assert_equal "$cp_unmatched[2]" "11" "find_closest_pair matches closing quote"
+
+# Unit tests: __fish_helix_find_buffer_bounds
+set -l buf_multi (printf '\n  \necho a\necho b\n\n' | string collect -N)
+set -l buf_in (__fish_helix_find_buffer_bounds i "$buf_multi")
+assert_equal "$buf_in[1]" "4" "find_buffer_bounds inside trims leading blank lines"
+assert_equal "$buf_in[2]" "16" "find_buffer_bounds inside trims trailing blank lines and newline"
+
+set -l buf_ar (__fish_helix_find_buffer_bounds a "$buf_multi")
+assert_equal "$buf_ar[1]" "0" "find_buffer_bounds around starts at 0"
+assert_equal "$buf_ar[2]" "18" "find_buffer_bounds around includes entire buffer"
+
+set -l buf_blank (__fish_helix_find_buffer_bounds i (printf '   \n\n  ' | string collect -N))
+assert_equal (count $buf_blank) "0" "find_buffer_bounds inside all-blank buffer returns nothing"
+
+# Unit tests: __fish_helix_find_paragraph_bounds
+set -l para_buf (printf 'echo 1\necho 2\n\necho 3\n\n\necho 4' | string collect -N)
+# Paragraph 1 (cursor at 0)
+set -l p1_in (__fish_helix_find_paragraph_bounds i "$para_buf" 0)
+assert_equal "$p1_in[1]" "0" "find_paragraph_bounds mip p1 start"
+assert_equal "$p1_in[2]" "13" "find_paragraph_bounds mip p1 end (includes trailing newline)"
+
+set -l p1_ar (__fish_helix_find_paragraph_bounds a "$para_buf" 0)
+assert_equal "$p1_ar[1]" "0" "find_paragraph_bounds map p1 start"
+assert_equal "$p1_ar[2]" "14" "find_paragraph_bounds map p1 end (includes blank separator line)"
+
+# Last paragraph (cursor at 24 -> 'echo 4')
+set -l p3_in (__fish_helix_find_paragraph_bounds i "$para_buf" 24)
+assert_equal "$p3_in[1]" "24" "find_paragraph_bounds mip last paragraph start"
+assert_equal "$p3_in[2]" "29" "find_paragraph_bounds mip last paragraph end"
+
+set -l p3_ar (__fish_helix_find_paragraph_bounds a "$para_buf" 24)
+assert_equal "$p3_ar[1]" "22" "find_paragraph_bounds map last paragraph includes leading blank lines"
+assert_equal "$p3_ar[2]" "29" "find_paragraph_bounds map last paragraph end"
+
+# PTY tests for mia/maa, mim/mam, mig/mag, mip/map
+if command -q python3
+    set -l pty_to_out (env PLUGIN_DIR="$plugin_dir" TERM=dumb python3 -c '
+import fcntl, os, pty, select, subprocess, termios, time
+
+plugin_dir = os.environ.get("PLUGIN_DIR")
+state_hook = """
+function fish_prompt; echo -n "F> "; end
+function fish_greeting; end
+for m in insert default visual
+    bind -M $m ctrl-g '\''set -l s (commandline --selection-start 2>/dev/null; or echo none); set -l e (commandline --selection-end 2>/dev/null; or echo none); printf "\\nTO BUF=[%s] POS=[%s] MODE=[%s] SEL=[%s:%s]\\n" "$(string join "\\\\n" -- (commandline -b))" "$(commandline -C)" "$fish_bind_mode" "$s" "$e"'\''
+end
+"""
+
+init_cmd = f"""
+set -p fish_function_path {plugin_dir}/functions
+set -g fish_escape_delay_ms 20
+fish_helix_key_bindings default
+{state_hook}
+"""
+
+master, slave = pty.openpty()
+def setup_pty():
+    os.setsid()
+    fcntl.ioctl(slave, termios.TIOCSCTTY, 0)
+
+proc = subprocess.Popen(
+    ["fish", "--no-config", "-i", "--init-command", init_cmd],
+    stdin=slave, stdout=slave, stderr=slave,
+    preexec_fn=setup_pty, close_fds=True,
+)
+os.close(slave)
+
+buf = b""
+def drain(timeout=0.12):
+    global buf
+    end = time.time() + timeout
+    while time.time() < end:
+        r, _, _ = select.select([master], [], [], 0.02)
+        if r:
+            try:
+                chunk = os.read(master, 4096)
+                if not chunk:
+                    break
+                buf += chunk
+            except OSError:
+                break
+
+def wait_for(needle, timeout=8.0):
+    end = time.time() + timeout
+    while time.time() < end:
+        drain(0.04)
+        if needle in buf:
+            return True
+    return False
+
+def send(data, pause=0.06):
+    os.write(master, data)
+    time.sleep(pause)
+    drain(0.04)
+
+if not wait_for(b"F> "):
+    os.close(master)
+    proc.kill()
+    proc.wait()
+    raise SystemExit(1)
+
+steps = [
+    # 1: mia selects full --flag="hello world" argument
+    (b"i", 0.04), (b"cmd --flag=\"hello world\" tail", 0.06), (b"\x1b", 0.08), (b"gh10lmia", 0.12), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 2: maa d deletes --flag="hello world" and trailing space cleanly
+    (b"i", 0.04), (b"cmd --flag=\"hello world\" tail", 0.06), (b"\x1b", 0.08), (b"gh10lmaad", 0.12), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 3: mim selects inside closest enclosing pair [1 2]
+    (b"i", 0.04), (b"echo \"a (b [1 2])\"", 0.06), (b"\x1b", 0.08), (b"gh13lmim", 0.12), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 4: mam selects around closest enclosing pair [1 2]
+    (b"i", 0.04), (b"echo \"a (b [1 2])\"", 0.06), (b"\x1b", 0.08), (b"gh13lmam", 0.12), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 5: mig trims leading/trailing blank lines on multiline buffer
+    (b"i", 0.04), (b"\x1b\recho hi\x1b\r", 0.06), (b"\x1b", 0.08), (b"mig", 0.12), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 6: mag selects entire multiline buffer including blank lines
+    (b"i", 0.04), (b"\x1b\recho hi\x1b\r", 0.06), (b"\x1b", 0.08), (b"mag", 0.12), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 7: mip d deletes first paragraph leaving blank line
+    (b"i", 0.04), (b"echo 1\x1b\r\x1b\recho 2", 0.06), (b"\x1b", 0.08), (b"ggmipd", 0.12), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 8: map d deletes first paragraph and trailing blank line
+    (b"i", 0.04), (b"echo 1\x1b\r\x1b\recho 2", 0.06), (b"\x1b", 0.08), (b"ggmapd", 0.12), (b"\x07", 0.08), (b"\x03", 0.06),
+    # 9: visual mode mia preserves visual mode
+    (b"i", 0.04), (b"cmd \"a b\" tail", 0.06), (b"\x1b", 0.08), (b"gh5lvmia", 0.12), (b"\x07", 0.08), (b"\x03", 0.06),
+]
+
+for data, pause in steps:
+    send(data, pause)
+
+send(b"exit\n", 0.15)
+drain(0.2)
+os.close(master)
+try:
+    proc.wait(timeout=2)
+except subprocess.TimeoutExpired:
+    proc.kill()
+    proc.wait()
+
+print(buf.decode("utf-8", errors="replace").replace("\r\n", "\n"))
+' 2>&1 | string collect)
+
+    set -l to_states (string match -r -a 'TO BUF=\[.*?\] POS=\[[^\]]*\] MODE=\[[^\]]*\] SEL=\[[^\]]*\]' -- "$pty_to_out")
+    assert_equal (count $to_states) "9" "PTY Textobjects: Captured all 9 checkpoints"
+    if test (count $to_states) -ge 9
+        assert_equal "$to_states[1]" 'TO BUF=[cmd --flag="hello world" tail] POS=[23] MODE=[default] SEL=[4:24]' "PTY: mia selects full --flag=\"hello world\""
+        assert_equal "$to_states[2]" 'TO BUF=[cmd tail] POS=[4] MODE=[default] SEL=[none:none]' "PTY: maa d deletes --flag=\"hello world\" and trailing space"
+        assert_equal "$to_states[3]" 'TO BUF=[echo "a (b [1 2])"] POS=[14] MODE=[default] SEL=[12:15]' "PTY: mim selects inside closest enclosing [1 2]"
+        assert_equal "$to_states[4]" 'TO BUF=[echo "a (b [1 2])"] POS=[15] MODE=[default] SEL=[11:16]' "PTY: mam selects around closest enclosing [1 2]"
+        assert_equal "$to_states[5]" 'TO BUF=[\necho hi\n] POS=[7] MODE=[default] SEL=[1:8]' "PTY: mig trims leading/trailing blank lines"
+        assert_equal "$to_states[6]" 'TO BUF=[\necho hi\n] POS=[7] MODE=[default] SEL=[0:8]' "PTY: mag selects entire multiline buffer"
+        assert_equal "$to_states[7]" 'TO BUF=[\necho 2] POS=[0] MODE=[default] SEL=[none:none]' "PTY: mip d deletes first paragraph leaving blank line"
+        assert_equal "$to_states[8]" 'TO BUF=[echo 2] POS=[0] MODE=[default] SEL=[none:none]' "PTY: map d deletes first paragraph and blank separator"
+        assert_equal "$to_states[9]" 'TO BUF=[cmd "a b" tail] POS=[8] MODE=[visual] SEL=[4:9]' "PTY: visual mia preserves visual mode and selects arg"
+    end
+else
+    echo "  SKIP: python3 not available for textobject PTY tests"
+end
+
+
 echo
 echo "================================================="
 echo "Results: $passed Passed, $failed Failed"

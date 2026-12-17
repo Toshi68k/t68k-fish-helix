@@ -36,7 +36,7 @@ The goal of this plugin is to provide a complete and authentic Helix editing exp
   - `ms<char>` surrounds active selections (or words under the cursor) with matched pairs (`"`, `'`, `()`, `[]`, `{}`, `<>`) or any arbitrary single-character delimiter (e.g. `ms*`, `ms_`).
   - `mr<old><new>` replaces surrounding delimiter (e.g. `mr"'`, `mrb[`, or `mr*=`).
   - `md<char>` deletes surrounding delimiter (e.g. `md"` or `md(`).
-  - `mi<char>` / `ma<char>` selects inside / around textobjects (`"`, `'`, `` ` ``, `()`, `[]`, `{}`, `<>`, `w`, `W`, or any symmetric delimiter).
+  - `mi<char>` / `ma<char>` selects inside / around textobjects (`"`, `'`, `` ` ``, `()`, `[]`, `{}`, `<>`, `m` closest pair, `a` shell argument, `w`/`W` word/WORD, `p` paragraph, `g` buffer, or any symmetric delimiter).
 - **Goto Navigation (`g`)**:
   - `gh` (line start), `gl` (line end), `gs` (first non-whitespace), `gg` (buffer start), `ge` (buffer end).
 - **Terminal Visual Indicators & Cursor Morphing**:
@@ -212,7 +212,7 @@ Actions execute immediately on whatever is currently selected:
 | `ms<char>`     | `surround_add`             | Surround active selection (or word under cursor) with delimiter `<char>`                                   |
 | `mr<old><new>` | `surround_replace`         | Replace surrounding delimiter `<old>` with `<new>` (e.g. `mr"'` or `mrb[`)                                 |
 | `md<char>`     | `surround_delete`          | Delete surrounding delimiter `<char>` (e.g. `md"` or `md(`)                                                |
-| `mi<char>`     | `select_textobject_inner`  | Select **inside** textobject (`"`, `'`, `` ` ``, `()`, `[]`, `{}`, `<>`, `w`, `W`)                         |
+| `mi<char>`     | `select_textobject_inner`  | Select **inside** textobject (`"`, `'`, `` ` ``, `()`, `[]`, `{}`, `<>`, `m`, `a`, `w`, `W`, `p`, `g`) |
 | `ma<char>`     | `select_textobject_around` | Select **around** textobject including delimiters and surrounding whitespace                               |
 
 **Supported Delimiters & Textobjects:**
@@ -222,7 +222,11 @@ Actions execute immediately on whatever is currently selected:
   - `[]` or `r`: Square / Rectangular brackets
   - `{}` or `B`: Curly braces / Blocks
   - `<>`: Angle brackets
-- **Words (for `mi`/`ma`)**:
+- **Shell & Structural Textobjects (for `mi`/`ma`)**:
+  - `a`: Full shell argument (respecting quotes, escapes, and `(command)` substitutions, e.g. `--flag="hello world"`)
+  - `m`: Closest enclosing bracket or quote pair (`()`, `[]`, `{}`, `<>`, `"`, `'`, `` ` ``)
+  - `p`: Paragraph (contiguous non-blank lines separated by blank lines)
+  - `g`: Buffer (`mig` trims leading/trailing blank lines; `mag` selects entire buffer)
   - `w`: Word (alphanumeric chunk)
   - `W`: WORD (whitespace-delimited token)
 - **Arbitrary symbols**: `*`, `_`, `/`, etc.
@@ -230,6 +234,10 @@ Actions execute immediately on whatever is currently selected:
 **Common Shell Workflows:**
 - `mi" c` → change the contents inside quotes (`"..."`) and enter Insert mode
 - `ma" d` → delete the entire quoted token including quotes
+- `mia` / `maa d` → select or delete a full shell argument like `--flag="hello world"`
+- `mim` / `mam` → select inside or around the closest enclosing `(...)`, `[...]`, `{...}`, or quotes
+- `mip` / `map` → select a paragraph in a multiline command buffer
+- `mig` / `mag` → select trimmed or full command buffer
 - `md"` → strip quotes around cursor/selection (`"foo"` → `foo`)
 - `mr"'` → convert double quotes to single quotes (`"foo"` → `'foo'`)
 - `mrb[` → replace enclosing `(...)` with `[...]`
