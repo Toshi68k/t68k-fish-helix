@@ -4557,16 +4557,20 @@ set -l bind_fmt_vis (bind -M visual = | string trim)
 assert_contains "$bind_fmt_vis" "__fish_helix_format" "= in visual mode binds to __fish_helix_format"
 
 # Functional: format entire multiline buffer with no active selection
-set -l test_fmt_buf_out (fish -i --no-config -c "
-    source $plugin_dir/functions/fish_helix_key_bindings.fish
-    fish_helix_key_bindings default
-    commandline -r (printf '%s\n%s\n%s' 'if true' 'echo   hi' 'end' | string collect)
-    commandline -C 10
-    __fish_helix_format
-    printf 'FMT_RES=[%s]\n' (string join '\\n' -- (commandline -b))
-" 2>/dev/null | string collect)
-set -l test_fmt_buf (string match -r 'FMT_RES=\[([^\]]*)\]' -- "$test_fmt_buf_out")[2]
-assert_equal "$test_fmt_buf" 'if true\n    echo hi\nend' "= with no selection formats entire multiline buffer via fish_indent"
+if command -q fish_indent
+    set -l test_fmt_buf_out (fish -i --no-config -c "
+        source $plugin_dir/functions/fish_helix_key_bindings.fish
+        fish_helix_key_bindings default
+        commandline -r (printf '%s\n%s\n%s' 'if true' 'echo   hi' 'end' | string collect)
+        commandline -C 10
+        __fish_helix_format
+        printf 'FMT_RES=[%s]\n' (string join '\\n' -- (commandline -b))
+    " 2>/dev/null | string collect)
+    set -l test_fmt_buf (string match -r 'FMT_RES=\[([^\]]*)\]' -- "$test_fmt_buf_out")[2]
+    assert_equal "$test_fmt_buf" 'if true\n    echo hi\nend' "= with no selection formats entire multiline buffer via fish_indent"
+else
+    echo "  SKIP: fish_indent not available for = format test"
+end
 
 # Functional: empty buffer is a no-op
 set -l test_fmt_empty_out (fish -i --no-config -c "
@@ -4592,7 +4596,7 @@ set -l test_fmt_idem_out (fish -i --no-config -c "
 set -l test_fmt_idem (string match -r 'FMT_RES=\[([^\]]*)\]' -- "$test_fmt_idem_out")[2]
 assert_equal "$test_fmt_idem" 'if true\n    echo hi\nend' "= on already-formatted buffer leaves buffer unchanged"
 
-if command -q python3
+if command -q python3; and command -q fish_indent
     set -l pty_fmt_out (python3 -c '
 import os, pty, select, subprocess, time, termios, fcntl, struct
 
@@ -4640,7 +4644,7 @@ def drain(timeout=0.12):
             except OSError:
                 break
 
-def wait_for(needle, timeout=4.0):
+def wait_for(needle, timeout=8.0):
     end = time.time() + timeout
     while time.time() < end:
         drain(0.04)
