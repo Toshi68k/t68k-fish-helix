@@ -731,49 +731,100 @@ set -l test_w_mode (fish -i --no-config -c "
 " 2>&1 | tail -n 1 | string trim)
 assert_equal "$test_w_mode" "default" "Normal mode w keeps mode as default ([NOR]), not visual ([SEL])"
 
-# Interactive textobject selection: mi" on 'ls -ltra "test"'
-set -l test_mi_sel (fish -i --no-config -c "
-    source $plugin_dir/functions/fish_helix_key_bindings.fish
-    commandline -r -- 'ls -ltra \"test\"'
-    commandline -C 11
-    set -g recorded_C
-    function commandline
-        if test (count \$argv) -ge 2; and test \"\$argv[1]\" = \"-C\"
-            set -a recorded_C \$argv[2]
-            builtin commandline \$argv
-        else
-            builtin commandline \$argv
-        end
-    end
-    __fish_helix_textobject i '\"'
-    set -l sel_start \$recorded_C[-2]
-    set -l sel_end \$recorded_C[-1]
-    printf 'TO_RES=[%s]\n' (string sub -s (math \$sel_start + 1) -l (math \$sel_end - \$sel_start + 1) -- (builtin commandline -b))
-" 2>/dev/null | string collect)
-set -l test_mi_sel (string match -r 'TO_RES=\[([^\]]*)\]' -- "$test_mi_sel")[2]
-assert_equal "$test_mi_sel" "test" "mi\" selects strictly inside quotes without closing delimiter"
+# Interactive textobject selection: mi" and ma" on 'ls -ltra "test"' via PTY
+if command -q python3
+    set -l pty_quote_to_out (env PLUGIN_DIR="$plugin_dir" TERM=dumb python3 -c '
+import fcntl, os, pty, select, subprocess, termios, time
 
-# Interactive textobject selection: ma" on 'ls -ltra "test"'
-set -l test_ma_sel (fish -i --no-config -c "
-    source $plugin_dir/functions/fish_helix_key_bindings.fish
-    commandline -r -- 'ls -ltra \"test\"'
-    commandline -C 11
-    set -g recorded_C
-    function commandline
-        if test (count \$argv) -ge 2; and test \"\$argv[1]\" = \"-C\"
-            set -a recorded_C \$argv[2]
-            builtin commandline \$argv
-        else
-            builtin commandline \$argv
-        end
+plugin_dir = os.environ.get("PLUGIN_DIR")
+init_cmd = f"""
+set -p fish_function_path {plugin_dir}/functions
+set -g fish_escape_delay_ms 20
+fish_helix_key_bindings default
+function fish_prompt; echo -n "Q> "; end
+function fish_greeting; end
+for m in insert default visual
+    bind -M $m ctrl-g '\''printf "\\nQSEL=[%s]\\n" (commandline -s | string collect)'\''
+end
+"""
+
+master, slave = pty.openpty()
+def setup_pty():
+    os.setsid()
+    fcntl.ioctl(slave, termios.TIOCSCTTY, 0)
+
+proc = subprocess.Popen(
+    ["fish", "--no-config", "-i", "--init-command", init_cmd],
+    stdin=slave, stdout=slave, stderr=slave,
+    preexec_fn=setup_pty, close_fds=True,
+)
+os.close(slave)
+
+buf = b""
+def drain(timeout=0.12):
+    global buf
+    end = time.time() + timeout
+    while time.time() < end:
+        r, _, _ = select.select([master], [], [], 0.02)
+        if r:
+            try:
+                chunk = os.read(master, 4096)
+                if not chunk:
+                    break
+                buf += chunk
+            except OSError:
+                break
+
+def wait_for(needle, timeout=8.0):
+    end = time.time() + timeout
+    while time.time() < end:
+        drain(0.04)
+        if needle in buf:
+            return True
+    return False
+
+def send(data, pause=0.06):
+    os.write(master, data)
+    time.sleep(pause)
+    drain(0.04)
+
+if not wait_for(b"Q> "):
+    os.close(master)
+    proc.kill()
+    proc.wait()
+    raise SystemExit(1)
+
+for data, pause in [
+    (b"ils -ltra \"test\"", 0.06), (b"\x1b", 0.08),
+    (b"gh11l", 0.06), (b"mi\"", 0.10), (b"\x07", 0.08),
+    (b"ma\"", 0.10), (b"\x07", 0.08),
+    (b"\x03", 0.06), (b"iexit\n", 0.12),
+]:
+    send(data, pause)
+
+drain(0.2)
+os.close(master)
+try:
+    proc.wait(timeout=2)
+except subprocess.TimeoutExpired:
+    proc.kill()
+    proc.wait()
+
+print(buf.decode("utf-8", errors="replace").replace("\r\n", "\n"))
+' 2>&1 | string collect)
+
+    set -l qsel_states (string match -r -a 'QSEL=\[[^\]]*\]' -- "$pty_quote_to_out")
+    if test (count $qsel_states) -ge 2
+        set -l test_mi_sel (string match -r 'QSEL=\[([^\]]*)\]' -- "$qsel_states[1]")[2]
+        set -l test_ma_sel (string match -r 'QSEL=\[([^\]]*)\]' -- "$qsel_states[2]")[2]
+        assert_equal "$test_mi_sel" "test" "mi\" selects strictly inside quotes without closing delimiter"
+        assert_equal "$test_ma_sel" '"test"' "ma\" selects around quotes including delimiters but no trailing char"
+    else
+        assert_equal (count $qsel_states) "2" "PTY mi\"/ma\" quote textobjects: Captured both checkpoints"
     end
-    __fish_helix_textobject a '\"'
-    set -l sel_start \$recorded_C[-2]
-    set -l sel_end \$recorded_C[-1]
-    printf 'TO_RES=[%s]\n' (string sub -s (math \$sel_start + 1) -l (math \$sel_end - \$sel_start + 1) -- (builtin commandline -b))
-" 2>/dev/null | string collect)
-set -l test_ma_sel (string match -r 'TO_RES=\[([^\]]*)\]' -- "$test_ma_sel")[2]
-assert_equal "$test_ma_sel" '"test"' "ma\" selects around quotes including delimiters but no trailing char"
+else
+    echo "  SKIP: python3 not available for mi\"/ma\" quote textobject PTY tests"
+end
 
 # Interactive textobject selection: mi" on empty quotes '""'
 set -l test_empty_mode (fish -i --no-config -c "
