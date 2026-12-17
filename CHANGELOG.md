@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Shell-aware and structural textobjects in `functions/__fish_helix_textobject.fish`: `mia`/`maa` (`__fish_helix_find_arg_bounds`) for full Fish shell arguments (respecting quotes, escapes, and nested command substitutions), `mim`/`mam` (`__fish_helix_find_closest_pair`) for the closest enclosing bracket or quote pair, `mip`/`map` (`__fish_helix_find_paragraph_bounds`) for paragraphs, and `mig`/`mag` (`__fish_helix_find_buffer_bounds`) for trimmed/full buffer selection, documented in `README.md` and `__fish_helix_cheatsheet`.
 - New `__fish_helix_format` helper (`functions/__fish_helix_format.fish`) bound to `=` in Normal (`default`) and Select (`visual`) modes to format the active selection (preserving trailing newlines and updated selection bounds) or the entire command buffer via `fish_indent` and return to `default` mode, documented in `README.md`.
 
 ## [0.2.1] - 2026-12-14

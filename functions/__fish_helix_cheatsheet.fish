@@ -64,8 +64,8 @@ $c_sec GOTO (g)$c_reset
 
 $c_sec MATCH & SURROUND (m)$c_reset
   $c_key mm$c_desc           Jump to matching bracket$c_reset
-  $c_key mi<delim>$c_desc    Select inside delimiter (\", ', `, (), [], {}, <>, w, W)$c_reset
-  $c_key ma<delim>$c_desc    Select around delimiter (including quotes/brackets)$c_reset
+  $c_key mi<delim>$c_desc    Select inside textobject (\", ', `, (), [], {}, <>, m, a, w, W, p, g)$c_reset
+  $c_key ma<delim>$c_desc    Select around textobject (including delimiters / whitespace)$c_reset
   $c_key md<delim>$c_desc    Delete surround delimiter$c_reset
   $c_key ms<delim>$c_desc    Add surround delimiter around selection$c_reset
   $c_key mr<old><new>$c_desc Replace surround delimiter <old> with <new>$c_reset
