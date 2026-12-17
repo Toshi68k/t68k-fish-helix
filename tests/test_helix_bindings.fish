@@ -748,8 +748,9 @@ set -l test_mi_sel (fish -i --no-config -c "
     __fish_helix_textobject i '\"'
     set -l sel_start \$recorded_C[-2]
     set -l sel_end \$recorded_C[-1]
-    string sub -s (math \$sel_start + 1) -l (math \$sel_end - \$sel_start + 1) -- (builtin commandline -b)
-" 2>&1 | tail -n 1 | string trim)
+    printf 'TO_RES=[%s]\n' (string sub -s (math \$sel_start + 1) -l (math \$sel_end - \$sel_start + 1) -- (builtin commandline -b))
+" 2>/dev/null | string collect)
+set -l test_mi_sel (string match -r 'TO_RES=\[([^\]]*)\]' -- "$test_mi_sel")[2]
 assert_equal "$test_mi_sel" "test" "mi\" selects strictly inside quotes without closing delimiter"
 
 # Interactive textobject selection: ma" on 'ls -ltra "test"'
@@ -769,8 +770,9 @@ set -l test_ma_sel (fish -i --no-config -c "
     __fish_helix_textobject a '\"'
     set -l sel_start \$recorded_C[-2]
     set -l sel_end \$recorded_C[-1]
-    string sub -s (math \$sel_start + 1) -l (math \$sel_end - \$sel_start + 1) -- (builtin commandline -b)
-" 2>&1 | tail -n 1 | string trim)
+    printf 'TO_RES=[%s]\n' (string sub -s (math \$sel_start + 1) -l (math \$sel_end - \$sel_start + 1) -- (builtin commandline -b))
+" 2>/dev/null | string collect)
+set -l test_ma_sel (string match -r 'TO_RES=\[([^\]]*)\]' -- "$test_ma_sel")[2]
 assert_equal "$test_ma_sel" '"test"' "ma\" selects around quotes including delimiters but no trailing char"
 
 # Interactive textobject selection: mi" on empty quotes '""'
